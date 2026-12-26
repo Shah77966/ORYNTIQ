@@ -1,0 +1,193 @@
+{
+  "slug": "math-basics",
+  "title": "Math Basics for AI",
+  "area": "foundations",
+  "level": "beginner",
+  "minutes": 45,
+  "summary": "Learn the small set of math ideas that make AI feel simple: vectors, matrices, derivatives and probability. No math degree needed.",
+  "whyItMatters": [
+    "AI is built from a few math ideas that keep coming back. A neural network multiplies numbers in grids. Training pushes those numbers in the right direction. Probability helps a model say how sure it is. If these ideas feel fuzzy, every later topic feels harder than it really is. You do not need a math degree. You only need to understand what each idea means and when to use it.",
+    "You can start learning AI without this math and still follow the big picture. But the moment you want to debug a model, read a paper, or trust a result, math becomes your map. It turns a black box into a set of simple steps you can follow. This lesson gives you the words and the intuition that later lessons rely on.",
+    "The best part: you can learn this math by doing. Every idea here is something you can sketch, count or try in Python. Read the explanation, look at the diagrams, then do the exercise at the end. Slow is fine. Understanding matters more than speed."
+  ],
+  "simple": [
+    "A **number** is just a value, like 3 or 0.5. AI models mostly work with lists of numbers. A **vector** is an ordered list of numbers, such as `[2, 5, 1]`. You can think of it as a point in space, or as an arrow that starts at zero. The length of the arrow can tell you how big something is. The direction can tell you what kind of thing it is.",
+    "A **matrix** is a grid of numbers, or a list of vectors placed side by side. A matrix can transform a vector: it can stretch it, squash it or rotate it. In AI we say a layer is 'multiplying by weights'. Those weights are just a matrix. When you see `y = Wx + b`, `W` is a matrix, `x` is a vector and `b` is a small vector of offsets called a **bias**.",
+    "The **dot product** (also called inner product) is a key operation. You multiply matching numbers of two vectors and add the results. For example, `[1, 2, 3] · [4, 5, 6] = 1×4 + 2×5 + 3×6 = 32`. The dot product is large when two vectors point in the same direction. This is the heart of how models compare things. Similar meanings end up as vectors that point the same way, so their dot product is high.",
+    "A **derivative** measures how a change in one number changes another. If you raise the price of a product a little, how much does profit change? That rate is the derivative. A **gradient** is just derivatives for many inputs at once: a vector that says which way to move each weight to make the result change fastest. Training a model means taking repeated small steps downhill on a loss surface.",
+    "**Probability** is about uncertainty. A model rarely knows an answer for sure, so it outputs chances, like 0.8 for 'spam' and 0.2 for 'not spam'. **Expectation** is the average value you would get if you repeated an experiment many times. **Variance** says how spread out the results are. These ideas let us measure how good a model is and how confident it should be.",
+    "You will also hear the names **linear algebra**, **calculus** and **statistics**. Do not be scared by them. Linear algebra is the study of vectors and matrices. Calculus is the study of change, which gives us derivatives. Statistics is the study of data and uncertainty. Each one is a tool for a specific job, and you will meet them again and again."
+  ],
+  "deep": [
+    "### Vectors, length and similarity\n\nA vector with n numbers lives in n-dimensional space. Writing a vector as `v = [v1, v2, ..., vn]` just lists its parts. Its **length** (also called the norm) is `||v|| = sqrt(v1² + v2² + ... + vn²)`. This is the Pythagorean rule in more dimensions. For example, `[3, 4]` has length `sqrt(9 + 16) = 5`.\n\nWhen two vectors point in the same direction, their dot product is positive. When they point in opposite directions, it is negative. When they are perpendicular (at a right angle), the dot product is exactly zero. Because long vectors naturally produce big dot products, we often divide by the lengths to get **cosine similarity**: `cos(a, b) = (a · b) / (||a|| × ||b||)`. Cosine similarity ignores length and only measures direction. Its value runs from -1 (opposite) through 0 (unrelated) to 1 (same direction). Later, when you meet embeddings, you will see that words and sentences are stored as vectors, and cosine similarity is how we find items with similar meaning.",
+    "### Matrices as transformations\n\nA matrix `W` with m rows and n columns takes a vector with n numbers and produces a vector with m numbers. Each output number is the dot product of one row of `W` with the input vector. That is why the input must have exactly n entries. If you see `y = Wx + b`, then `x` has n entries, `W` has shape m×n, the result `Wx` has m entries, and `b` must also have m entries.\n\nMatrix multiplication combines two such transformations. You can multiply an m×n matrix by an n×p matrix, and the result has shape m×p. The inner sizes (n and n) must match. A single neural network layer is exactly `y = Wx + b`. Stacking layers means multiplying matrices one after another, with a nonlinear function placed between them. Here is a tiny Python example with plain lists, so you can see the dot product at work:\n\n```python\ndef matvec(W, x):\n    return [sum(w * v for w, v in zip(row, x)) for row in W]\n\nW = [[1, 0], [0, 1], [1, 1]]  # 3 rows, 2 columns\nx = [2, 3]\nprint(matvec(W, x))  # [2, 3, 5]\n```\n\nThe third row adds the two inputs, so the output contains the first input, the second input, and their sum. Real networks have thousands or millions of weights, but each output is still just a weighted sum plus a bias.",
+    "### Derivatives and gradient descent\n\nThe derivative of a function `f(w)` at a point tells you the slope there: how much `f` changes for a tiny change in `w`. If the slope is positive, increasing `w` makes `f` go up. If it is negative, increasing `w` makes `f` go down. For `f(w) = w²`, the derivative is `2w`. At `w = 3`, the slope is 6, so small steps to the right make the value grow about 6 times faster than the step size.\n\nTraining uses this idea. We pick a **loss function** that is small when the model is right and big when it is wrong. Then we compute the gradient of the loss with respect to every weight. Each weight moves a little in the direction that lowers the loss: `w_new = w - learning_rate × gradient`. The **learning rate** is a small number that controls step size. If it is too small, training crawls. If it is too large, the weights can bounce around and the loss may never settle, or even grow.\n\n```python\n# Minimize f(w) = (w - 5)^2 with gradient descent.\nw = 0.0\nlearning_rate = 0.1\nfor step in range(20):\n    gradient = 2 * (w - 5)   # derivative of (w - 5)^2\n    w = w - learning_rate * gradient\nprint(round(w, 2))  # 4.94, close to the true minimum at 5\n```\n\nIn real machine learning we do not process all data at once. We take small random batches, which is why the method is called stochastic gradient descent. The math rule is the same; only the amount of data used per step changes.",
+    "### Probability and surprise\n\nA **random variable** is a quantity whose value is not fixed, like the result of a dice roll. A **probability distribution** lists how likely each value is. The probabilities must be zero or more and add up to 1. The **expectation** or mean is the weighted average of the values. The **variance** measures how far values typically sit from the mean; its square root is the **standard deviation**.\n\nModels that classify, such as a spam filter, output probabilities. A common final step called **softmax** turns a list of raw scores into probabilities that add up to 1. If the correct class gets probability 0.9, the loss is small. If it gets 0.01, the loss is large. Cross-entropy loss measures this 'surprise': `loss = -log(probability of the correct answer)`. A confident model that is correct is barely punished. A confident model that is wrong is punished heavily. This pushes the model to be accurate and honest about its uncertainty.\n\n**Conditional probability** is the chance of one event given that another happened, written `P(A | B)`. The rule `P(A and B) = P(A | B) × P(B)` is the basis of many ideas later, including Bayes' rule and the way language models predict the next word given the words before it.",
+    "### Statistics for honest evaluation\n\nSuppose your model gets 95% of training examples right. That sounds great, but did it learn or memorize? To find out, we split data into parts. The **training set** is used to fit weights. The **validation set** is used to tune choices like how many layers to use. The **test set** is touched only once at the end, to estimate performance on new data. If you tune your model on the test set many times, you are effectively training on it, and your score stops being honest.\n\nWhen you have very little data, **k-fold cross-validation** helps. You split the data into k parts, train k times using each part as the validation set once, and average the scores. Also, always ask about spread, not just the average. Two models can both average 80% accuracy, while one swings from 60% to 100% and the other stays near 80%. Finally, remember that correlation is not causation. Ice cream sales and sunburn rise together in summer, but eating ice cream does not cause sunburn. A third factor, sunny weather, drives both."
+  ],
+  "workedExample": {
+    "title": "Learn a house price rule with gradient descent",
+    "scenario": "Imagine you have three houses. For each house you know the number of rooms and the selling price: one room sold for 3, two rooms for 5, and three rooms for 7 (prices in a simple made-up unit). You want a model that predicts price from rooms. Start with a guess `price = w × rooms + b`, where both `w` and `b` start at zero. The model will measure its error with mean squared error and use gradient descent to improve.",
+    "steps": [
+      "Make a prediction for each house with the current `w` and `b`. At the start the prediction is 0 for every house, so the model is very wrong.",
+      "Measure the error for each house as `prediction - actual`, and compute the average squared error. This number is the loss. Smaller is better.",
+      "Compute the gradient. The change in loss for `w` is `2 × average(rooms × error)`. The change for `b` is `2 × average(error)`.",
+      "Update both numbers: subtract the learning rate times each gradient. With a learning rate of 0.01, each update is a small step downhill.",
+      "Repeat steps 1 to 4 a few thousand times. Watch the loss shrink and the weights settle."
+    ],
+    "code": {
+      "language": "python",
+      "content": "data = [(1, 3), (2, 5), (3, 7)]  # (rooms, price)\nw = 0.0\nb = 0.0\nlearning_rate = 0.01\n\nfor step in range(4000):\n    errors = [(w * x + b) - y for x, y in data]\n    loss = sum(e * e for e in errors) / len(data)\n    dw = 2 * sum(x * e for (x, _), e in zip(data, errors)) / len(data)\n    db = 2 * sum(errors) / len(data)\n    w = w - learning_rate * dw\n    b = b - learning_rate * db\n\nprint(round(w, 3), round(b, 3), round(loss, 5))\n# 2.0 1.0 0.0"
+    },
+    "result": "After 4000 steps, `w` is about 2.0 and `b` is about 1.0, and the loss is almost zero. Look at the data: the rule really is `price = 2 × rooms + 1`. Nobody told the model that rule. It found it by guessing, measuring the error, finding the downhill direction and taking small steps. That loop is the core of nearly all machine learning, from tiny lines like this to huge language models. Also notice the worked example is a straight line: with only a line, the model cannot capture curves or surprises, which is a hint of why we later need more complex models."
+  },
+  "exercise": {
+    "prompt": "Part 1: Three items are described by vectors `a = [1, 0, 2]`, `b = [2, 0, 1]` and `c = [0, 2, 1]`. Compute the dot products `a·b`, `a·c` and `b·c`. Compute the length of each vector. Then compute cosine similarity for each pair and say which two items are most alike.\n\nPart 2: Write a small Python loop that minimizes `f(w) = (w - 5)²` with gradient descent, starting from `w = 0`, learning rate `0.1`, for 20 steps. Print the final value rounded to two decimals.",
+    "starterCode": {
+      "language": "python",
+      "content": "a = [1, 0, 2]\nb = [2, 0, 1]\nc = [0, 2, 1]\n\ndef dot(u, v):\n    # TODO: multiply matching entries and add them up\n    ...\n\n# TODO: compute dot products, lengths and cosine similarities\n\nw = 0.0\nlearning_rate = 0.1\nfor step in range(20):\n    gradient = ...  # TODO: derivative of (w - 5)^2\n    w = ...\nprint(round(w, 2))"
+    },
+    "hints": [
+      "Dot product: multiply matching positions and sum the results. For example, `a·b = 1×2 + 0×0 + 2×1`.",
+      "Length is `sqrt(sum of squares)`. In Python, `q ** 0.5` gives the square root of q. Cosine similarity is dot divided by the product of the two lengths.",
+      "The derivative of `(w - 5)^2` is `2 × (w - 5)`. Each step: `w = w - learning_rate * gradient`."
+    ],
+    "solution": "Part 1: `a·b = 1×2 + 0×0 + 2×1 = 4`. `a·c = 1×0 + 0×2 + 2×1 = 2`. `b·c = 2×0 + 0×2 + 1×1 = 1`. Each vector has length `sqrt(5) ≈ 2.24`, because each contains one 1, one 2 and one 0. So all lengths equal 5 under the square root. Cosine similarities: a-b = `4/5 = 0.8`, a-c = `2/5 = 0.4`, b-c = `1/5 = 0.2`. The items `a` and `b` are most alike, even though their dot product is far from the maximum possible. This shows why cosine similarity is useful: it ignores length and compares direction.\n\nPart 2 solution code:\n\n```python\nw = 0.0\nlearning_rate = 0.1\nfor step in range(20):\n    gradient = 2 * (w - 5)\n    w = w - learning_rate * gradient\nprint(round(w, 2))  # 4.94\n```\n\nEach step moves 20% of the remaining distance to 5, so after 20 steps the value is very close but not exactly 5."
+  },
+  "mistakes": [
+    "Trying to memorize every formula before building anything. You only need to recognize what each tool does; the details become clear when you use them.",
+    "Thinking a vector must be an arrow in geometry. In AI, a vector is often a plain list of numbers, like the counts of words in a sentence or the ratings of a movie.",
+    "Confusing derivative with value. The derivative is about how fast something changes, not how big it is. A huge number can have a slope of zero.",
+    "Treating dot product and cosine similarity as the same thing. Dot product grows with vector length; cosine similarity divides the lengths out and only compares direction.",
+    "Ignoring spread in statistics. An average alone can hide huge differences. A model that averages 80% accuracy may be much less reliable than another model with the same average.",
+    "Thinking correlation proves causation. Two things that move together may both be caused by a third factor you did not measure.",
+    "Setting a huge learning rate because you want faster training. Too large a step makes the weights jump over the valley and can make the loss explode instead of shrink."
+  ],
+  "diagram": "flowchart LR\n  A[Data: rows of numbers as vectors] --> B[Model: matrix multiply plus bias]\n  B --> C[Prediction]\n  C --> D{Prediction vs real answer}\n  D --> E[Loss: one number for how wrong]\n  E --> F[Gradient: direction of steepest increase]\n  F -->|step downhill| B",
+  "diagramCaption": "The training loop at the heart of machine learning: data becomes vectors, the model transforms them with matrices, and the gradient tells the weights how to change.",
+  "visualSteps": [
+    {
+      "title": "Similar direction means similar meaning",
+      "description": "Each dot is an item stored as a vector. Items with the same kind of meaning sit in the same part of the space, so their cosine similarity is close to 1. This is exactly how search engines and recommendation systems compare embeddings.",
+      "diagram": "quadrantChart\n  title Comparing items by vector direction\n  x-axis Low first dimension --> High first dimension\n  y-axis Low second dimension --> High second dimension\n  quadrant-1 High both\n  quadrant-2 High second only\n  quadrant-3 Low both\n  quadrant-4 High first only\n  Cat: [0.82, 0.78]\n  Kitten: [0.75, 0.66]\n  Car: [0.16, 0.22]\n  Truck: [0.24, 0.18]"
+    },
+    {
+      "title": "One training step",
+      "description": "The model makes a prediction, a loss function measures the error, and the gradient points uphill. Taking a small step in the opposite direction lowers the loss. Repeating this thousands of times is training.",
+      "diagram": "flowchart TD\n  A[Weights W and bias b] --> B[Forward pass: y = Wx + b]\n  B --> C[Compare y with true answer]\n  C --> D[Loss value]\n  D --> E[Backpropagation: compute gradients]\n  E --> F[Update: w = w - lr x gradient]\n  F -->|next batch| B"
+    },
+    {
+      "title": "Why we split data",
+      "description": "Training data teaches the model. Validation data helps you choose settings. Test data is a final honest check on data the model never saw. Using test data for tuning secretly turns it into training data.",
+      "diagram": "flowchart LR\n  A[All labeled data] --> B[Training set: fit weights]\n  A --> C[Validation set: tune choices]\n  A --> D[Test set: final check once]\n  B --> E[Trained model]\n  E --> C\n  E --> D"
+    }
+  ],
+  "glossary": [
+    { "term": "Vector", "definition": "An ordered list of numbers. In AI, a vector often represents an item such as a word, a user or an image, in a form a model can compute with." },
+    { "term": "Matrix", "definition": "A grid of numbers with rows and columns. Multiplying by a matrix transforms one vector into another, which is how a neural network layer processes inputs." },
+    { "term": "Dot product", "definition": "Multiply matching entries of two vectors and add the results. It is large and positive when the vectors point in the same direction." },
+    { "term": "Cosine similarity", "definition": "The dot product divided by the product of the two vector lengths. It measures how close in direction two vectors are, on a scale from -1 to 1." },
+    { "term": "Bias", "definition": "An extra number added after a matrix multiply, like the b in y = Wx + b. It lets the model shift its output up or down even when all inputs are zero." },
+    { "term": "Derivative", "definition": "The slope of a function at a point: how fast the output changes when the input changes a little." },
+    { "term": "Gradient", "definition": "A vector of derivatives for many inputs at once. It points in the direction that makes the loss increase fastest, so training moves in the opposite direction." },
+    { "term": "Learning rate", "definition": "A small positive number that controls how far weights move on each training step. Too small is slow; too large can make training unstable." },
+    { "term": "Loss function", "definition": "A formula that turns a model's mistakes into one number. Training tries to make this number as small as possible." },
+    { "term": "Probability distribution", "definition": "A list of chances for the possible values of a random quantity. The chances are at least zero and add up to 1." },
+    { "term": "Overfitting", "definition": "When a model memorizes training data, scoring high there but lower on new data it has never seen." }
+  ],
+  "resources": [
+    { "title": "3Blue1Brown: Essence of Linear Algebra", "url": "https://www.3blue1brown.com/topics/linear-algebra", "type": "video", "note": "Visual, animated lessons that make vectors, matrices and transformations feel like pictures instead of formulas." },
+    { "title": "Khan Academy: Linear Algebra", "url": "https://www.khanacademy.org/math/linear-algebra", "type": "course", "note": "Free structured course with practice exercises if you want to drill the matrix and vector basics." },
+    { "title": "3Blue1Brown: Essence of Calculus", "url": "https://www.3blue1brown.com/topics/calculus", "type": "video", "note": "Builds the intuition for derivatives and gradients that gradient descent depends on." },
+    { "title": "Khan Academy: Statistics and Probability", "url": "https://www.khanacademy.org/math/statistics-probability", "type": "course", "note": "Covers mean, variance, probability and distributions with practice questions." },
+    { "title": "Paul's Online Math Notes", "url": "https://tutorial.math.lamar.edu/", "type": "tutorial", "note": "Clear written explanations of algebra, calculus and more whenever you want to look up a specific rule." },
+    { "title": "Deep Learning Book: Linear Algebra chapter", "url": "https://www.deeplearningbook.org/contents/linear_algebra.html", "type": "book", "note": "A free chapter that goes deeper into the linear algebra used in modern AI; read it after this lesson." }
+  ],
+  "prerequisites": [],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is a vector in machine learning?",
+      "choices": ["An ordered list of numbers", "A single text label", "A random number between 0 and 1", "A type of database table"],
+      "answer": 0,
+      "explanation": "A vector is an ordered list of numbers. Models use vectors to represent points, users, images or words so they can do math on them."
+    },
+    {
+      "id": "q2",
+      "question": "What is the dot product of [1, 2, 3] and [4, 5, 6]?",
+      "choices": ["32", "21", "12", "0"],
+      "answer": 0,
+      "explanation": "Multiply matching entries and add: 1×4 + 2×5 + 3×6 = 4 + 10 + 18 = 32."
+    },
+    {
+      "id": "q3",
+      "question": "A matrix has 3 rows and 2 columns. What size must the vector have for the matrix to transform it?",
+      "choices": ["2 entries", "3 entries", "6 entries", "Any size works"],
+      "answer": 0,
+      "explanation": "Each row is dotted with the input vector. There are 2 columns, so the vector must have 2 entries. The result then has 3 entries, one per row."
+    },
+    {
+      "id": "q4",
+      "question": "What does a derivative measure?",
+      "choices": ["How fast one quantity changes when another changes", "The total number of data points", "The average of a list of numbers", "The largest weight in a network"],
+      "answer": 0,
+      "explanation": "A derivative is a slope. It tells you how much the output changes for a small change in the input."
+    },
+    {
+      "id": "q5",
+      "question": "In gradient descent, what happens if the learning rate is far too large?",
+      "choices": ["The loss can bounce around and fail to go down", "The model becomes perfectly accurate after one step", "The gradient becomes exactly zero", "Nothing changes, because the learning rate only affects speed"],
+      "answer": 0,
+      "explanation": "A huge learning rate makes each step too long. The weights can jump over the low point, and the loss may oscillate or even grow instead of shrinking."
+    },
+    {
+      "id": "q6",
+      "question": "Two vectors have dot product 6. Their lengths are 2 and 4. What is their cosine similarity?",
+      "choices": ["0.75", "1.5", "0.375", "6"],
+      "answer": 0,
+      "explanation": "Cosine similarity is dot product divided by the product of lengths: 6 / (2 × 4) = 6 / 8 = 0.75."
+    },
+    {
+      "id": "q7",
+      "question": "A spam classifier outputs probability 0.9 for spam. What does that mean?",
+      "choices": ["The model estimates a 90% chance the message is spam", "The message contains exactly 9 spam words", "The model is 90% sure it made an error", "The classifier will always be right 90% of the time"],
+      "answer": 0,
+      "explanation": "A probability output is the model's estimated chance for that class. Here it thinks spam is very likely, but it is not certain."
+    },
+    {
+      "id": "q8",
+      "question": "Why do we keep a separate test set?",
+      "choices": ["To check how well the model works on data it has not seen", "To make training finish faster", "To store the model's weights", "To increase the number of training examples"],
+      "answer": 0,
+      "explanation": "The test set measures performance on unseen data. That is the only honest way to know if the model generalizes instead of memorizing."
+    },
+    {
+      "id": "q9",
+      "question": "In y = Wx + b, what is b?",
+      "choices": ["A bias vector that shifts the result", "A second input matrix", "The learning rate", "The error of the model"],
+      "answer": 0,
+      "explanation": "b is the bias, a vector of offsets added after the matrix multiply. It lets the output shift without needing the input to change."
+    },
+    {
+      "id": "q10",
+      "question": "Two vectors are perpendicular. What is their dot product?",
+      "choices": ["It is 0", "It is 1", "It is always negative", "It equals the sum of their lengths"],
+      "answer": 0,
+      "explanation": "Perpendicular vectors point in unrelated directions, and their dot product is exactly zero."
+    },
+    {
+      "id": "q11",
+      "question": "What does variance measure?",
+      "choices": ["How spread out the values are around their mean", "The largest value in the data", "The total number of examples", "How strongly the model fits the training data"],
+      "answer": 0,
+      "explanation": "Variance describes spread. Low variance means values sit close to the mean; high variance means they are widely scattered."
+    },
+    {
+      "id": "q12",
+      "question": "A model scores 99% on training data and 55% on the test set. What is this pattern called?",
+      "choices": ["Overfitting", "Underfitting", "Perfect learning", "A high learning rate"],
+      "answer": 0,
+      "explanation": "The model did great on data it studied but poorly on new data. That gap is overfitting: it memorized the training set instead of learning the general pattern."
+    }
+  ]
+}

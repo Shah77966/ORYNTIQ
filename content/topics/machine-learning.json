@@ -1,0 +1,197 @@
+{
+  "slug": "machine-learning",
+  "title": "Machine Learning Basics",
+  "area": "classic-ai",
+  "level": "beginner",
+  "minutes": 60,
+  "summary": "Understand how machines learn from examples: features and labels, training and testing, common algorithms, and honest ways to measure success.",
+  "whyItMatters": [
+    "Machine learning is the engine behind search suggestions, spam filters, loan decisions, medical screening and much of AI. The idea is surprisingly simple: instead of writing every rule by hand, we show a program many examples and let it find patterns. Understanding this loop gives you a mental model for everything that comes next, including deep learning and large language models.",
+    "The hardest part of real machine learning is rarely the algorithm. It is asking the right question, preparing honest data and measuring success in a way that is not fooled. Many failed projects look great on paper and then fail in the real world because of a leaky test set or a misleading accuracy score. Knowing these traps early will make you far more effective than someone who only knows how to call a library.",
+    "This lesson also gives you the vocabulary that later topics assume: supervised and unsupervised learning, features, labels, loss, overfitting, precision and recall. Once these words feel natural, papers, tutorials and product descriptions make much more sense."
+  ],
+  "simple": [
+    "**Machine learning** is a way to make predictions from examples instead of hand-written rules. To recognize spam with rules, you would write something like 'if the email contains the word free, mark it spam'. That breaks as soon as spammers change their words. With machine learning, you show the computer thousands of emails labeled spam or not spam, and it learns which patterns matter.",
+    "In **supervised learning**, every example comes with the right answer. The inputs are called **features**, such as the number of rooms in a house or the words in an email. The right answer is called the **label**, such as the price or whether the email is spam. The model learns a rule that maps features to labels. When labels are numbers, like price, we call it **regression**; when labels are categories, like spam or not spam, we call it **classification**.",
+    "In **unsupervised learning**, there are no labels. The model looks for structure on its own. A common task is **clustering**: grouping customers with similar buying habits, or grouping news articles by topic. A third style, **reinforcement learning**, trains an agent to take actions in an environment so it can collect rewards over time. Think of a robot learning to walk by trying and getting feedback.",
+    "The learning loop is the same every time. First, the model makes a **prediction**. Next, a **loss function** measures how wrong it was. Then the model adjusts its internal numbers to make the loss smaller. Repeat with many examples. The model has not been told the answer rule. It nudged and nudged its numbers until the rule emerged.",
+    "A model can fail in two opposite ways. **Underfitting** means the model is too simple and misses the real pattern, like fitting a straight line to a curve. **Overfitting** means the model memorized the training examples, including their noise, and fails on new data. The cure for overfitting is to check performance on data the model never saw during training. That is why we split data into a **training set** and a **test set**.",
+    "Classic machine learning uses algorithms like linear regression, logistic regression, decision trees, nearest neighbors and k-means clustering. They are fast, need less data than deep networks, and often win on small tables of numbers. That is why a strong AI engineer tries these simple tools first before reaching for a giant model."
+  ],
+  "deep": [
+    "### What supervised learning really is\n\nEach training example is a pair `(x, y)`: `x` is a vector of features and `y` is the label. The model is a function `f` with adjustable parameters, such as `f(x) = w · x + b` for linear regression. The loss function turns mistakes into one number. For regression, mean squared error is common: `loss = average((prediction - actual)²)`. Squaring makes all errors positive and punishes large errors more than small ones.\n\nTraining searches for parameters that make the loss small on the training data. That sounds like the same as doing well in the real world, but it is not. You could memorize every training answer and get zero training loss while being useless on anything new. The real goal is **generalization**: low error on unseen examples from the same kind of data.\n\nThis is why we split our data. The training set fits the parameters. The validation set helps us choose settings like how complex the model should be. The test set is used once at the end. If you keep adjusting your model after seeing test results, information from the test set leaks into your decisions and the score becomes too optimistic. Cross-validation is a careful way to estimate performance when data is limited: average the results over several different validation splits.",
+    "### A few classic algorithms\n\n**Linear regression** predicts a number as a weighted sum of features plus a bias. **Logistic regression** predicts a probability for a class by passing the weighted sum through a squashing function called sigmoid, which maps any number into a value between 0 and 1. If the output is above 0.5, we predict the positive class. A **decision tree** splits the data by asking a sequence of questions like 'is study time greater than 3 hours?'. Each split is chosen to make groups more pure (more of one label). Trees are easy to understand, but deep trees overfit badly.\n\n**K-nearest neighbors** (kNN) memorizes the training data. To predict for a new point, it finds the k closest training points and lets them vote. It needs careful scaling, because a feature measured in the thousands would otherwise dominate distances. A **support vector machine** finds the boundary with the widest margin between classes. **k-means** is the classic clustering algorithm and has no labels at all.\n\nHere is how short a supervised experiment is with scikit-learn. The library supplies the algorithm; you supply the features, labels and a careful data split:\n\n```python\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.metrics import accuracy_score\n\nX = [[1, 0], [2, 1], [3, 1], [4, 2], [5, 2], [6, 3]]\ny = [0, 0, 0, 1, 1, 1]\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.34, random_state=42)\nmodel = KNeighborsClassifier(n_neighbors=3)\nmodel.fit(X_train, y_train)\nprint(accuracy_score(y_test, model.predict(X_test)))  # a number from 0 to 1\n```\n\nThis example is tiny so its score is unstable. Real datasets have thousands or millions of rows. Still, the workflow is always the same: split, fit on training data, predict on new data, measure. No single algorithm is best for every problem. The 'no free lunch' idea says that every model makes some assumptions, so you try a few and compare them on your validation data.",
+    "### Evaluating classification honestly\n\nFor a two-class classifier, there are four outcomes for each example:\n\n- **True positive (TP):** model says spam, and it is spam.\n- **False positive (FP):** model says spam, but it is a normal email.\n- **False negative (FN):** model says normal, but it is spam.\n- **True negative (TN):** model says normal, and it is normal.\n\nFrom these counts we get measures. **Accuracy** is `(TP + TN) / all examples`. It is easy to understand but dangerous when one class is much more common. If 95% of emails are normal, a model that always says 'normal' gets 95% accuracy while catching zero spam. **Precision** answers: of the emails we flagged as spam, how many really were? It is `TP / (TP + FP)`. **Recall** answers: of all the real spam emails, how many did we catch? It is `TP / (TP + FN)`. **F1 score** is the harmonic mean of precision and recall, `2 × precision × recall / (precision + recall)`. It is high only when both are good.\n\nThere is a trade-off. The model outputs a probability, and you pick a threshold to call something spam. Lowering the threshold catches more real spam (higher recall) but flags more innocent emails (lower precision). Raising it does the opposite. The right choice depends on the cost of each mistake. Missing a fraudulent bank transfer is worse than a false alarm, so fraud models aim for very high recall.\n\nWhen classes are rare, **precision and recall** matter more than accuracy. In multi-class problems, we often look at a confusion matrix: a table where rows are true classes and columns are predicted classes. It shows at a glance which classes get confused with which.",
+    "### Data prep, leakage and shift\n\nMost real data is messy. Numeric features may have different scales, so standardizing them to mean 0 and standard deviation 1 helps distance-based methods. Missing values must be handled: you might fill a missing age with the average age, or add a flag saying it was missing. Text and categories must be turned into numbers, often with a technique called one-hot encoding that turns each category into its own 0/1 column.\n\nA dangerous mistake is **data leakage**: giving the model information during training that it will not have at prediction time. Classic examples: filling missing values or scaling using the average of the entire dataset before splitting, so test data statistics leak into training; choosing important features using all data including the test set; or leaving a column that is a duplicate of the label. Leakage produces amazing test scores that collapse in production. Rule of thumb: every step that learns from data (scaling, imputation, feature selection) must be fit on the training data only, then applied to validation and test data.\n\nA second surprise is **dataset shift**. The real world changes: user behavior, prices, vocabulary, fraud tactics. A model trained on last year's data can quietly get worse this year. Teams guard against this by monitoring live performance, keeping a fresh validation set and retraining on schedule. Also remember that correlation is not causation. A model may find that ice cream sales predict sunburn, but banning ice cream will not prevent sunburn. Causal questions need experiments or careful causal methods, not just pattern finding.",
+    "### Clustering and reinforcement learning\n\n**k-means** is the go-to example of unsupervised learning. You choose the number of clusters `k`, then repeat two steps: assign every point to its nearest center, and move each center to the average of its assigned points. Stop when the centers stop moving. It is fast and simple. Choosing `k` is a human decision; looking at how compact clusters are or using methods like the elbow plot helps. Results depend on the starting centers, so good implementations try several initializations. Other jobs in this family include reducing many features to a few (dimensionality reduction) and finding unusual points (anomaly detection).\n\n**Reinforcement learning** (RL) works differently. An agent is in a state, takes an action, receives a reward and moves to a new state. There are no labeled 'correct actions' given in advance. The agent must try things and learn a policy that maximizes total long-term reward. This is how game-playing systems and robots learn skills. It is powerful but needs a lot of experience, and defining the reward well is hard. A poorly designed reward gets gamed, just like people find shortcuts.\n\nWhen should you use classic machine learning instead of deep learning? Spreadsheets of customer records, sensor tables and small datasets usually favor classic methods. They train in seconds, need less tuning and explain their predictions better. Deep learning shines with large amounts of unstructured data like images, audio and text. The best approach is to start simple: build a clear baseline, measure it honestly, and only add complexity when the numbers prove it helps."
+  ],
+  "workedExample": {
+    "title": "Choose a better line by measuring error",
+    "scenario": "You have study hours and exam scores for four students: 1 hour scored 40, 2 hours scored 50, 3 hours scored 60, and 4 hours scored 70. You have two candidate models. Model A predicts `score = 10 × hours + 30`. Model B predicts `score = 5 × hours + 50`. Which one should you ship? You will measure mean squared error for both and then use the winner to predict a new student.",
+    "steps": [
+      "For each student, compute the prediction from Model A, then find the error: prediction minus actual score.",
+      "Square each error and take the average. That is Model A's mean squared error (MSE).",
+      "Repeat for Model B: predictions, errors, squared errors, then average.",
+      "Compare the two MSE values. The smaller number is the model that fits the observed data better.",
+      "Use the better model to predict the score of a student who studies 6 hours. Discuss how much you trust it."
+    ],
+    "code": {
+      "language": "python",
+      "content": "data = [(1, 40), (2, 50), (3, 60), (4, 70)]  # (hours, score)\n\nmodel_a = lambda h: 10 * h + 30\nmodel_b = lambda h: 5 * h + 50\n\ndef mse(model, data):\n    return sum((model(h) - y) ** 2 for h, y in data) / len(data)\n\nprint(mse(model_a, data))  # 0.0\nprint(mse(model_b, data))  # 87.5\nprint(model_a(6))          # 90"
+    },
+    "result": "Model A's predictions are 40, 50, 60 and 70, exactly matching the scores. Every error is zero, so its MSE is 0.0. Model B predicts 55, 60, 65 and 70. Its errors are 15, 10, 5 and 0, so its MSE is (225 + 100 + 25 + 0) / 4 = 87.5. Model A wins clearly. For 6 hours it predicts 90. Be careful: all our data ended at 4 hours, so this is an **extrapolation**, a guess outside the range we observed. Maybe students get tired after 4 hours and scores stop rising. A good engineer reports the prediction and also states the assumptions. Note that Mean Squared Error punishes the large errors from Model B heavily; that is one reason it is such a popular loss."
+  },
+  "exercise": {
+    "prompt": "A spam filter made predictions for six emails. The true labels are `['spam', 'spam', 'ham', 'ham', 'ham', 'spam']` and the predicted labels are `['spam', 'ham', 'spam', 'ham', 'ham', 'ham']`.\n\nPart 1: Count TP, FP, FN, TN for the spam class.\nPart 2: Compute accuracy, precision, recall and F1 score. Use two decimals.\nPart 3: A lazy filter predicts 'ham' for every email. Compute its accuracy and its recall for spam. Then say in one sentence why accuracy alone can be misleading.",
+    "starterCode": {
+      "language": "python",
+      "content": "true_labels = ['spam', 'spam', 'ham', 'ham', 'ham', 'spam']\npredicted = ['spam', 'ham', 'spam', 'ham', 'ham', 'ham']\n\ntp = fp = fn = tn = 0\nfor actual, pred in zip(true_labels, predicted):\n    # TODO: update the right counter\n    ...\n\nprint(tp, fp, fn, tn)"
+    },
+    "hints": [
+      "Positive class is 'spam'. TP means actual is spam and predicted is spam. FP means actual is ham but predicted spam. FN means actual is spam but predicted ham. TN means both are ham.",
+      "Accuracy = (TP + TN) / total. Precision = TP / (TP + FP). Recall = TP / (TP + FN). F1 = 2 × precision × recall / (precision + recall).",
+      "For Part 3, predicting ham everywhere gives 3 correct answers out of 6, and zero caught spam out of 3 real spam emails."
+    ],
+    "solution": "Part 1: comparing position by position: (spam, spam) is TP; (spam, ham) is FN; (ham, spam) is FP; (ham, ham) is TN; (ham, ham) is TN; (spam, ham) is FN. So TP = 1, FP = 1, FN = 2, TN = 2.\n\nPart 2: Accuracy = (1 + 2) / 6 = 0.50. Precision = 1 / (1 + 1) = 0.50. Recall = 1 / (1 + 2) = 0.33. F1 = 2 × 0.50 × 0.33 / (0.50 + 0.33) = 0.33 / 0.83 = 0.40.\n\nPart 3: The lazy filter gets 3 of 6 right, so accuracy is 0.50. It catches zero spam, so recall for spam is 0.00. A model can look okay on accuracy while missing every case we actually care about, which is why precision and recall matter when classes are unbalanced (for example when only 1 in 20 emails is spam).\n\nSolution code:\n\n```python\ntrue_labels = ['spam', 'spam', 'ham', 'ham', 'ham', 'spam']\npredicted = ['spam', 'ham', 'spam', 'ham', 'ham', 'ham']\n\ntp = fp = fn = tn = 0\nfor actual, pred in zip(true_labels, predicted):\n    if actual == 'spam' and pred == 'spam':\n        tp += 1\n    elif actual == 'ham' and pred == 'spam':\n        fp += 1\n    elif actual == 'spam' and pred == 'ham':\n        fn += 1\n    else:\n        tn += 1\n\naccuracy = (tp + tn) / len(true_labels)\nprecision = tp / (tp + fp)\nrecall = tp / (tp + fn)\nf1 = 2 * precision * recall / (precision + recall)\nprint(accuracy, round(precision, 2), round(recall, 2), round(f1, 2))  # 0.5 0.5 0.33 0.4\n```"
+  },
+  "mistakes": [
+    "Evaluating the model on the same data it trained on. A model can memorize training answers; only unseen data tells you if it really learned.",
+    "Judging a model only by accuracy when classes are unbalanced. Predicting the majority class every time can give high accuracy while being useless.",
+    "Leaking information from the test set. Fitting a scaler, filling missing values or choosing features using all data before splitting inflates scores that will not hold in production.",
+    "Tuning the model again and again on the test set. Each peek lets you fit the test set bit by bit. Use a validation set for decisions and keep the test set for one final check.",
+    "Reaching for a large neural network when a simple model on a small table would be faster, more accurate and easier to explain.",
+    "Mixing up correlation with causation. A feature that predicts the label may not cause it; acting on it can be useless or harmful.",
+    "Forgetting that real-world data changes. A model that was accurate last year can silently get worse when user behavior shifts, so keep monitoring."
+  ],
+  "diagram": "flowchart TD\n  A[Collect examples with features and labels] --> B[Split: train, validation, test]\n  B --> C[Train model: reduce loss on training set]\n  C --> D[Evaluate on validation set]\n  D -->|not good enough| E[Change features, model or settings]\n  E --> C\n  D -->|good enough| F[Final check once on test set]\n  F --> G[Deploy and monitor real performance]\n  G -->|performance drops| E",
+  "diagramCaption": "The machine learning workflow. The validation set guides decisions, the test set gives one honest final check, and the loop continues in production when data changes.",
+  "visualSteps": [
+    {
+      "title": "Three ways machines learn",
+      "description": "Supervised learning uses labeled examples to predict answers. Unsupervised learning finds groups and patterns without labels. Reinforcement learning learns from rewards while interacting with an environment.",
+      "diagram": "flowchart LR\n  A[Machine learning] --> B[Supervised]\n  A --> C[Unsupervised]\n  A --> D[Reinforcement]\n  B --> B1[Labeled examples: spam filter, price prediction]\n  C --> C1[No labels: clustering customers, finding topics]\n  D --> D1[Rewards over time: games, robots, control]"
+    },
+    {
+      "title": "The confusion matrix in plain words",
+      "description": "Rows show the truth and columns show what the model predicted. Errors belong to two different families: false alarms (false positives) and missed cases (false negatives). Precision cares about the first, recall cares about the second.",
+      "diagram": "flowchart TD\n  A[Model prediction] --> B{Predicted spam?}\n  B -->|Yes| C{Actually spam?}\n  B -->|No| D{Actually spam?}\n  C -->|Yes| E[True positive: caught spam]\n  C -->|No| F[False positive: innocent email blocked]\n  D -->|Yes| G[False negative: spam reached inbox]\n  D -->|No| H[True negative: normal email kept]"
+    },
+    {
+      "title": "Underfitting, good fit, overfitting",
+      "description": "A model that is too simple misses the pattern (underfitting). A model that is too flexible memorizes noise and fails on new data (overfitting). The sign of overfitting is a big gap between training and test performance.",
+      "diagram": "flowchart LR\n  A[Too simple model] --> B[Underfitting: low train score, low test score]\n  C[Balanced model] --> D[Good fit: high train score, similar test score]\n  E[Too complex model] --> F[Overfitting: near perfect train score, much lower test score]\n  G[Fix underfitting: better features or a stronger model] --> C\n  H[Fix overfitting: more data, simpler model, regularization, train longer] --> C"
+    }
+  ],
+  "glossary": [
+    { "term": "Feature", "definition": "An input value used to make a prediction, such as a customer's age or the number of words in a message." },
+    { "term": "Label", "definition": "The known correct answer for a training example, such as the price of a house or whether an email is spam." },
+    { "term": "Supervised learning", "definition": "Learning from examples that include both inputs and the correct answers, in order to predict the answer for new inputs." },
+    { "term": "Unsupervised learning", "definition": "Finding patterns, groups or structure in data without any labels or correct answers provided." },
+    { "term": "Training set", "definition": "The examples used to adjust a model's parameters while it learns." },
+    { "term": "Test set", "definition": "Examples kept apart from training and used only at the end to estimate how well the model works on unseen data." },
+    { "term": "Validation set", "definition": "A separate set of examples used to compare models and tune settings during development, without touching the test set." },
+    { "term": "Overfitting", "definition": "When a model memorizes the training data, including its noise, and performs much worse on new examples." },
+    { "term": "Underfitting", "definition": "When a model is too simple to capture the real pattern, so it performs poorly on both training and new data." },
+    { "term": "Precision", "definition": "Of all items the model marked positive, the fraction that really are positive: TP / (TP + FP)." },
+    { "term": "Recall", "definition": "Of all items that are truly positive, the fraction the model found: TP / (TP + FN)." },
+    { "term": "F1 score", "definition": "The harmonic mean of precision and recall. It is high only when the model has both few false positives and few missed positives." },
+    { "term": "Data leakage", "definition": "When information the model would not have at prediction time sneaks into training, producing scores that look great but do not last." },
+    { "term": "Clustering", "definition": "Grouping unlabeled examples so that items in the same group are more alike than items in different groups." },
+    { "term": "k-means", "definition": "A clustering algorithm that assigns points to the nearest of k centers and moves each center to the average of its points, repeating until stable." }
+  ],
+  "resources": [
+    { "title": "Google Machine Learning Crash Course", "url": "https://developers.google.com/machine-learning/crash-course", "type": "course", "note": "A free course with videos and interactive exercises covering linear models, loss, overfitting and evaluation." },
+    { "title": "Machine Learning Specialization (DeepLearning.AI and Stanford)", "url": "https://www.coursera.org/specializations/machine-learning-introduction", "type": "course", "note": "A structured beginner specialization on regression, classification, trees and recommendation systems." },
+    { "title": "scikit-learn User Guide", "url": "https://scikit-learn.org/stable/user_guide.html", "type": "docs", "note": "The official guide to the most common Python machine learning library, with clear explanations of every classic algorithm." },
+    { "title": "StatQuest with Josh Starmer", "url": "https://www.youtube.com/@statquest", "type": "video", "note": "Short, friendly videos that explain algorithms like decision trees, logistic regression and k-means step by step." },
+    { "title": "An Introduction to Statistical Learning", "url": "https://www.statlearning.com/", "type": "book", "note": "A widely used free book that provides the statistical thinking behind machine learning with practical examples." },
+    { "title": "scikit-learn: Getting Started", "url": "https://scikit-learn.org/stable/getting_started.html", "type": "tutorial", "note": "A hands-on page that shows the fit and predict pattern with short runnable code examples." }
+  ],
+  "prerequisites": ["math-basics", "python"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What does a supervised learning example need?",
+      "choices": ["An input and the correct answer", "Only an input with no answer", "A reward signal from a game", "A list of cluster centers"],
+      "answer": 0,
+      "explanation": "Supervised learning learns from labeled examples: features as input and the right answer as the label."
+    },
+    {
+      "id": "q2",
+      "question": "Which task is unsupervised learning?",
+      "choices": ["Grouping customers with similar buying habits", "Predicting house prices from labeled sales", "Classifying emails as spam or not spam", "Detecting whether an X-ray shows a labeled disease"],
+      "answer": 0,
+      "explanation": "Grouping customers uses no labels. The model simply looks for items that are alike, which is clustering."
+    },
+    {
+      "id": "q3",
+      "question": "A model gets 99% on the training set and 60% on the test set. What is the most likely problem?",
+      "choices": ["Overfitting", "Underfitting", "The test set is too easy", "The learning rate is too small"],
+      "answer": 0,
+      "explanation": "The large gap between training and test performance means the model memorized the training data instead of learning a general pattern."
+    },
+    {
+      "id": "q4",
+      "question": "What should the test set be used for?",
+      "choices": ["One final honest check after all decisions are made", "Tuning settings after every training run", "Training the model's weights", "Choosing which features to collect"],
+      "answer": 0,
+      "explanation": "If you use the test set to make choices, it becomes part of training. Keep it untouched until the end for an honest estimate."
+    },
+    {
+      "id": "q5",
+      "question": "In a spam filter, what does precision measure?",
+      "choices": ["Of emails flagged as spam, how many really are spam", "Of all real spam, how many were caught", "How many emails are in the dataset", "The percentage of spam emails in the world"],
+      "answer": 0,
+      "explanation": "Precision is TP / (TP + FP). It focuses on the quality of positive predictions: how often the model is right when it says spam."
+    },
+    {
+      "id": "q6",
+      "question": "What does recall measure for a spam filter?",
+      "choices": ["Of all real spam emails, how many the filter caught", "Of flagged emails, how many were actually spam", "The total number of emails filtered", "The average length of a spam email"],
+      "answer": 0,
+      "explanation": "Recall is TP / (TP + FN). It measures coverage: how many of the truly positive cases were found."
+    },
+    {
+      "id": "q7",
+      "question": "Only 10% of emails are spam. A filter predicts 'not spam' for every email. What happens?",
+      "choices": ["Accuracy is 90%, but recall for spam is 0", "Precision is 90%, but recall is 0", "Accuracy is 10%, and recall is 1", "Accuracy and recall are both 90%"],
+      "answer": 0,
+      "explanation": "It is right on all normal emails, which are 90% of the data, so accuracy is 90%. But it catches no spam, so recall for spam is 0. This shows why accuracy alone hides failure on rare classes."
+    },
+    {
+      "id": "q8",
+      "question": "How does k-nearest neighbors (kNN) make a prediction for a new point?",
+      "choices": ["It lets the k closest training points vote", "It builds a tree of yes/no questions", "It moves k cluster centers to group averages", "It multiplies the input by a fixed matrix"],
+      "answer": 0,
+      "explanation": "kNN stores the training examples and finds the k nearest ones to the new point. Their labels decide the prediction, usually by majority vote."
+    },
+    {
+      "id": "q9",
+      "question": "What does a large mean squared error tell you?",
+      "choices": ["The predictions are far from the true values", "The model has too many features", "The training set is too large", "The labels are all correct"],
+      "answer": 0,
+      "explanation": "MSE averages the squared differences between predictions and actual values, so a large value means the model's guesses are far off."
+    },
+    {
+      "id": "q10",
+      "question": "Which action is data leakage?",
+      "choices": ["Standardizing features using the mean of the whole dataset before splitting into train and test", "Splitting data before scaling", "Choosing settings using the validation set", "Fitting a scaler on training data and applying it to the test set"],
+      "answer": 0,
+      "explanation": "Scaling with statistics from the full dataset lets information about the test set influence training. Fit every preprocessing step on training data only."
+    },
+    {
+      "id": "q11",
+      "question": "Which model splits data using questions like 'study hours greater than 3'?",
+      "choices": ["A decision tree", "k-means clustering", "Linear regression", "Nearest neighbor"],
+      "answer": 0,
+      "explanation": "Decision trees make predictions by following a series of feature threshold questions from the root down to a leaf."
+    },
+    {
+      "id": "q12",
+      "question": "What does k-means do?",
+      "choices": ["Groups points into k clusters by moving k centers to the average of their assigned points", "Predicts a number from labeled examples", "Trains an agent to collect rewards", "Removes outliers from a dataset"],
+      "answer": 0,
+      "explanation": "k-means is an unsupervised algorithm. You pick k, assign points to the nearest center, recompute each center as the mean of its points, and repeat until the centers stop moving."
+    }
+  ]
+}

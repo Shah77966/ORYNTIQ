@@ -20,6 +20,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node scripts/seed.mjs",
     "content:check": "node scripts/check-content.mjs",
+    "content:check:complete": "node scripts/check-content.mjs --require-complete",
     "content:links": "node scripts/check-links.mjs",
     "postinstall": "prisma generate"
   },

@@ -1,0 +1,41 @@
+.figure {
+  margin: 0;
+  padding: clamp(0.9rem, 2.4vw, 1.6rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+
+.compact {
+  padding: 0.9rem;
+  background: var(--surface-2);
+}
+
+.svg {
+  display: flex;
+  justify-content: center;
+  min-width: min-content;
+}
+
+.svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.loading,
+.fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 140px;
+  color: var(--text-3);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.fallback p {
+  margin: 0;
+  max-width: 46ch;
+}

@@ -1,0 +1,46 @@
+{
+  "goals": [
+    {
+      "id": "first-steps",
+      "title": "First steps in AI",
+      "description": "Start from zero. Learn the math, Python and classic machine learning ideas you need before deep learning.",
+      "topics": ["math-basics", "python", "traditional-ai", "machine-learning"]
+    },
+    {
+      "id": "ai-foundations",
+      "title": "Learn AI from scratch",
+      "description": "A complete beginner path: math, Python, machine learning, neural networks, transformers, LLMs, prompting, evaluation and safety.",
+      "topics": ["traditional-ai", "prompting", "evaluation", "safety"]
+    },
+    {
+      "id": "rag-app",
+      "title": "Build a RAG app",
+      "description": "Learn how embeddings and vector databases work, then build retrieval-augmented generation and check its quality.",
+      "topics": ["rag", "evaluation"]
+    },
+    {
+      "id": "llm-engineer",
+      "title": "Work with LLMs",
+      "description": "Understand transformers and large language models. Write strong prompts, fine-tune models and evaluate them.",
+      "topics": ["prompting", "fine-tuning", "evaluation"]
+    },
+    {
+      "id": "ai-agents",
+      "title": "Build AI agents",
+      "description": "Give models tools, connect them to real data with MCP, build a reliable agent harness and coordinate several agents.",
+      "topics": ["mcp", "agents", "agent-harness", "orchestration", "evaluation"]
+    },
+    {
+      "id": "computer-vision",
+      "title": "Work with images and generative AI",
+      "description": "From CNNs to vision-language models and diffusion: understand the models that see and create images.",
+      "topics": ["vision-models", "vlms", "diffusion"]
+    },
+    {
+      "id": "deploy-ai",
+      "title": "Deploy AI to production",
+      "description": "Evaluate AI systems, serve models with good latency and cost, and run them reliably with MLOps.",
+      "topics": ["inference-deployment", "mlops", "evaluation"]
+    }
+  ]
+}

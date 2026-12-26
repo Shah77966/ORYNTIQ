@@ -1,0 +1,193 @@
+{
+  "slug": "python",
+  "title": "Python for AI",
+  "area": "foundations",
+  "level": "beginner",
+  "minutes": 60,
+  "summary": "Learn the Python you actually need for AI: lists, dictionaries, functions, NumPy arrays and a calm way to read error messages.",
+  "whyItMatters": [
+    "Almost every AI lesson, notebook and library uses Python. It is the common language of machine learning. When you can read and write a little Python, examples stop looking like magic formulas and start looking like clear step-by-step instructions. You do not need to become a software engineer first. A small set of Python skills covers most of what learners and even researchers write every day.",
+    "Python is popular because it is readable. A line like `total = total + score` says what it does. You can run code one line at a time, see the result, and fix mistakes quickly. That quick feedback is perfect for learning. You can test an idea about vectors or probabilities in seconds instead of waiting for a big program to build.",
+    "In this lesson you will meet the pieces that appear again and again: lists for ordered data, dictionaries for labeled data, functions for reusable steps, and NumPy arrays for fast math on whole tables of numbers. You will also practice reading error messages without panic. Errors are not failures. They are Python telling you exactly where your instruction stopped making sense."
+  ],
+  "simple": [
+    "A **variable** is a name that points to a value. `rooms = 3` stores the number 3 under the name `rooms`. Later you can use `rooms` in a calculation like `price = 2 * rooms + 1`. You do not declare types; Python works out whether a value is a number, text, or something else.",
+    "A **list** is an ordered group of values inside square brackets: `scores = [80, 90, 70]`. You can add to a list with `scores.append(85)` or read one item by position with `scores[0]`. Positions start at 0, so `scores[0]` is 80 and `scores[-1]` is the last item. A **tuple** is like a list written with round brackets, `(80, 90)`, but it cannot be changed after it is made.",
+    "A **dictionary** stores pairs of a key and a value inside curly brackets: `counts = {'spam': 3, 'ham': 2}`. It is like a labeled shelf. You look up a value by its label, `counts['spam']`, instead of by its position. Dictionaries are perfect for counting things, such as how often each word appears in a sentence.",
+    "A **loop** repeats work. `for score in scores: print(score)` runs the same instruction once for every item. An **if** statement chooses between two paths: `if score >= 80: print('pass')`. Together they let you process a whole dataset with a few lines.",
+    "A **function** is a named set of steps that you can call again and again with different inputs. `def double(x): return x * 2` defines one. Then `double(5)` gives 10. Functions keep code organized and let you test one small job at a time. Many AI libraries are just collections of well-tested functions that you call.",
+    "**NumPy** is a library for working with arrays, which are grids of numbers. A Python list can hold numbers, but doing math on a million numbers with a loop is slow. NumPy does the same math in fast compiled code. `np.array([1, 2, 3]) * 2` gives `[2, 4, 6]` in one step. This is called **vectorized** math, and it is why NumPy is used under almost every AI tool."
+  ],
+  "deep": [
+    "### Lists, tuples and slicing\n\nLists are mutable, meaning you can change them after creation:\n\n```python\nscores = [80, 90, 70]\nscores.append(85)      # [80, 90, 70, 85]\nscores[0] = 82         # [82, 90, 70, 85]\nprint(scores[-1])      # 85, the last item\nprint(scores[1:3])     # [90, 70], a slice from position 1 up to 3\n```\n\nA **slice** `scores[start:stop]` copies a range of items. The start position is included and the stop position is left out. If you forget the math notation, remember that `scores[1:3]` has two items, at positions 1 and 2. This stop-exclusive rule is used everywhere in Python and NumPy.\n\nTuples look similar but cannot be modified: `point = (3, 5)`. When you write `x, y = point`, Python unpacks the two values into separate variables. Functions often return several results as a tuple. Strings also support slicing, so `'python'[0:3]` gives `'pyt'`. Checking if something is inside a collection is easy too: `'cat' in animals` returns `True` or `False`.",
+    "### Dictionaries, sets and comprehensions\n\nDictionaries map keys to values and give fast lookups even when they hold thousands of entries:\n\n```python\ncounts = {}\nfor label in ['spam', 'ham', 'spam', 'spam', 'ham']:\n    counts[label] = counts.get(label, 0) + 1\nprint(counts)  # {'spam': 3, 'ham': 2}\n```\n\nThe method `.get(key, default)` returns the stored value or the default if the key is missing, so the first time a label appears it starts from zero. A **set** is like a dictionary with only keys: it keeps values unique and answers 'have I seen this before?' quickly. `set([1, 2, 2, 3])` gives `{1, 2, 3}`.\n\nA **list comprehension** builds a new list from an existing one in a single readable line: `squares = [n * n for n in range(5)]` gives `[0, 1, 4, 9, 16]`. You can add a filter: `big = [s for s in scores if s >= 80]`. Comprehensions are common in AI code because datasets are often lists or arrays of numbers that need a quick transform. Keep them short; if a comprehension is hard to read, a normal loop is better.\n\nEvery value in Python has a **type**: integers like `3`, floats like `3.5`, strings like `'hello'`, booleans `True` and `False`, and `None` for 'no value yet'. You can check with `type(value)`. Mixing types carelessly causes errors, such as `'3' + 3`, because Python will not guess whether you meant text joining or number addition.",
+    "### Functions, arguments and readable code\n\nFunctions take inputs, do work and can return a result:\n\n```python\ndef weighted_total(scores, weights):\n    total = 0.0\n    for score, weight in zip(scores, weights):\n        total = total + score * weight\n    return total\n\nprint(weighted_total([80, 90], [0.4, 0.6]))  # 86.0\n```\n\n`zip` walks two lists side by side, stopping at the shorter one. (If your weights accidentally add up to 0.9, the output is scaled down. Always check that weights sum to 1 when they are meant to.) Variables created inside a function are local: they disappear when the function returns. This keeps big programs from mixing up names.\n\nUse clear names and small functions. `score` is better than `s`. A function that does one job can be tested on its own. A useful habit is to test with tiny inputs where you already know the answer, such as `weighted_total([100], [1.0])`, which should return 100.0. Confidence grows from many small checks, not from one giant run.\n\nWhen a function is called with the wrong number of arguments, Python raises a `TypeError` that names the function and shows the call. Reading that last line of the error message usually explains the fix.",
+    "### NumPy arrays and vectorized math\n\nA NumPy array is a fixed-type grid of numbers with a **shape**. Create one with `np.array(list)`:\n\n```python\nimport numpy as np\n\ntable = np.array([[80, 90], [70, 60], [100, 50]])\nweights = np.array([0.4, 0.6])\n\nprint(table.shape)        # (3, 2): 3 rows, 2 columns\nprint(table @ weights)    # [86. 64. 70.] weighted total per row\nprint(table.mean())       # 75.0 average of all six numbers\nprint(table[:, 1])        # [90 60 50] second column\n```\n\nThe `@` symbol is matrix multiplication. Multiplying a 3×2 table by a 2-item vector gives one weighted total per row. This single idea is the forward pass of a linear model. NumPy also supports arithmetic on whole arrays at once, like `table * 2` or `table + 10`. When two arrays of different shapes meet, NumPy may use **broadcasting**, stretching the smaller one to fit. For example, `table + np.array([0, 5])` adds 0 to the first column and 5 to the second.\n\nKey operations to remember: `array.shape` for dimensions, `.astype(float)` to convert types, `np.zeros((2, 3))` to create arrays of zeros, `.sum()` and `.mean()` for reductions, and `.T` for transpose. Indexing works like lists, but for more dimensions you separate positions with commas, such as `table[0, 1]` for the first row, second column.\n\nLists of lists are fine for small tasks. As soon as you need speed or matrix math, use NumPy. Later libraries such as PyTorch follow almost the same array style, so learning NumPy transfers directly.",
+    "### Packages, environments and errors\n\nMost AI code depends on external **packages**. `pip install numpy` downloads and installs the NumPy package. A **virtual environment** is a separate folder of packages for one project, created with `python -m venv .venv` and activated before you work. It stops two projects from fighting over different package versions. A `requirements.txt` file lists the packages a project needs so someone else can install the same set with `pip install -r requirements.txt`.\n\nErrors in Python come with a **traceback**, a report that shows the path of function calls and ends with the actual error type and message. Read the last line first. `NameError` means you used a name that was never created. `TypeError` means a value was used in a way its type does not support. `KeyError` means a dictionary key is missing. `IndexError` means a list position is outside its range. `ValueError` means the value had the right type but the wrong content, such as `int('cat')`.\n\nA calm debugging routine: read the last line, find the file and line number in the traceback, look at that line, print the values just before it, and change one thing at a time. Use `print()` generously or a debugger. Programs rarely fail mysteriously; they do exactly what the code says. Finding the gap between what you expected and what you wrote is the whole skill of debugging."
+  ],
+  "workedExample": {
+    "title": "Compute final grades with a loop and then with NumPy",
+    "scenario": "Three students took two quizzes. You want one final score per student, where quiz 1 counts for 40% and quiz 2 counts for 60%. Then you want the class average and best score. You will first see the idea in plain arithmetic, then write it as matrix multiplication using NumPy. The NumPy line `table @ weights` is the same kind of operation that a neural network layer performs.",
+    "steps": [
+      "Store the scores as a list of rows: each row holds two quiz scores for one student.",
+      "Store the weights as a NumPy array. Because quiz weights are 0.4 and 0.6, they add up to 1.0.",
+      "Turn the scores into a NumPy array. Its shape is (3, 2): 3 students and 2 quizzes.",
+      "Multiply the table by the weights vector with `@`. Each row becomes one weighted total.",
+      "Use `.mean()` and `.max()` on the results to get the class average and the highest final score."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import numpy as np\n\nscores = [\n    [80, 90],   # student 1\n    [70, 60],   # student 2\n    [100, 50],  # student 3\n]\nweights = np.array([0.4, 0.6])\n\ntable = np.array(scores)\nfinal_scores = table @ weights\n\nprint(table.shape)          # (3, 2)\nprint(final_scores)         # [86. 64. 70.]\nprint(final_scores.mean())  # 73.33333333333333\nprint(final_scores.max())   # 86.0"
+    },
+    "result": "Student 1 gets 80×0.4 + 90×0.6 = 86. Student 2 gets 70×0.4 + 60×0.6 = 64. Student 3 gets 100×0.4 + 50×0.6 = 70. The class average is about 73.33 and the best score is 86. The important part is not the arithmetic but the shape: a (3, 2) table times a (2,) vector produced a (3,) vector. If one student had three quizzes, you would add a third column and a third weight. The same single `@` line would still work. This is why AI code stays short even when the numbers are huge."
+  },
+  "exercise": {
+    "prompt": "Write a function `normalize(numbers)` that returns a new list where every number is divided by the largest number in the list, rounded to two decimals. For example, `normalize([2, 4, 8, 10])` should return `[0.2, 0.4, 0.8, 1.0]`. Then count the labels in `labels = ['spam', 'ham', 'spam', 'spam', 'ham']` using a dictionary and print the counts.",
+    "starterCode": {
+      "language": "python",
+      "content": "def normalize(numbers):\n    biggest = max(numbers)\n    # TODO: return a new list with each number divided by biggest, rounded to 2 decimals\n    ...\n\nlabels = ['spam', 'ham', 'spam', 'spam', 'ham']\ncounts = {}\nfor label in labels:\n    # TODO: increase the count for this label using counts.get\n    ...\n\nprint(counts)\nprint(normalize([2, 4, 8, 10]))"
+    },
+    "hints": [
+      "You can use a list comprehension: `[round(n / biggest, 2) for n in numbers]`.",
+      "For counting, `counts.get(label, 0)` returns the current count or 0 if the label is new. Then store `count + 1` back under the same label.",
+      "Check your output: counts should print `{'spam': 3, 'ham': 2}` and normalize should print `[0.2, 0.4, 0.8, 1.0]`."
+    ],
+    "solution": "```python\ndef normalize(numbers):\n    biggest = max(numbers)\n    return [round(n / biggest, 2) for n in numbers]\n\nlabels = ['spam', 'ham', 'spam', 'spam', 'ham']\ncounts = {}\nfor label in labels:\n    counts[label] = counts.get(label, 0) + 1\n\nprint(counts)                      # {'spam': 3, 'ham': 2}\nprint(normalize([2, 4, 8, 10]))    # [0.2, 0.4, 0.8, 1.0]\n```\n\nWhy this matters: dividing by the biggest value is a simple kind of scaling, where every number lands between 0 and 1. Many models learn better when inputs are scaled like this. Counting labels with a dictionary is the first step of building a bag-of-words feature vector, where the counts become the numbers inside a vector."
+  },
+  "mistakes": [
+    "Changing a list while looping over it with `for item in items` and removing items inside the loop. Loop over a copy or build a new list instead, because skipping items leads to confusing results.",
+    "Using `counts['cat']` for a key that may not exist yet. That raises a KeyError. Use `counts.get('cat', 0)` when the key might be new.",
+    "Confusing `=` with `==`. One equals sign assigns a value (`x = 5`); two equals signs compare (`x == 5`) and produce True or False.",
+    "Forgetting that positions start at 0 and slices exclude the stop. `scores[1:3]` gives two items at positions 1 and 2, not three.",
+    "Using Python lists with a loop for heavy number crunching. That is slow; convert to a NumPy array and use vectorized operations or `@`.",
+    "Installing every package into the global Python environment. Use a separate virtual environment per project so versions do not clash and older projects keep working.",
+    "Ignoring the last line of an error message. It names the exact problem and line. Read it before changing code randomly."
+  ],
+  "diagram": "flowchart TD\n  A[Python code] --> B{What is it doing?}\n  B -->|repeat steps| C[for loop or comprehension]\n  B -->|store ordered items| D[list or tuple]\n  B -->|look up by name| E[dictionary]\n  B -->|reuse steps| F[function]\n  B -->|fast number math| G[NumPy array]\n  G --> H[shape, vectorized operations, matrix multiply with @]\n  F --> I[Test with tiny inputs]\n  I -->|error| J[Read last traceback line, print values, fix one thing]\n  I -->|works| K[Use it in a bigger program]",
+  "diagramCaption": "A map of the Python tools in this lesson. Most AI code is a mix of loops, dictionaries, functions and NumPy arrays.",
+  "visualSteps": [
+    {
+      "title": "From a list to a table",
+      "description": "A list stores ordered items like quiz scores. Group several lists into rows and convert them to a NumPy array, and you get a table with a shape: here 3 students by 2 quizzes. AI models expect data in exactly this grid form.",
+      "diagram": "flowchart LR\n  A[\"scores = [80, 90]\"] --> B[List of numbers]\n  B --> C[\"np.array([[80,90],[70,60],[100,50]])\"]\n  C --> D[\"Array with shape (3, 2)\"]\n  D --> E[\"table @ [0.4, 0.6]\"]\n  E --> F[\"[86, 64, 70]\"]"
+    },
+    {
+      "title": "How to read an error",
+      "description": "When Python fails, it prints a traceback. The bottom line is the most important: it gives the error type and the reason. The line just above points at your code and its line number. Fix that line, then run again.",
+      "diagram": "flowchart TD\n  A[Traceback] --> B[Bottom line: error type and message]\n  B --> C{Which error?}\n  C -->|NameError| D[Name was never created or is spelled differently]\n  C -->|KeyError| E[Dictionary key missing: use .get or check spelling]\n  C -->|IndexError| F[Position is outside the list]\n  C -->|TypeError| G[Wrong type or wrong number of arguments]\n  B --> H[Line above: file and line number]\n  H --> I[Look at that line and print values just before it]"
+    },
+    {
+      "title": "Choosing the right container",
+      "description": "Pick a container by the question you need to answer. Ordered scores? A list. Look up a value by a label? A dictionary. Only need unique values? A set. Doing math on big tables of numbers? A NumPy array.",
+      "diagram": "flowchart TD\n  A[What do you need?] --> B{How will you use it?}\n  B -->|Keep order, allow changes| C[List]\n  B -->|Fixed small group of values| D[Tuple]\n  B -->|Find values by key| E[Dictionary]\n  B -->|Remove duplicates, fast membership| F[Set]\n  B -->|Fast math on many numbers| G[NumPy array]"
+    }
+  ],
+  "glossary": [
+    { "term": "Variable", "definition": "A name that refers to a value, like rooms = 3. You can reuse the name in calculations and change what it points to." },
+    { "term": "List", "definition": "An ordered collection of values written in square brackets. Lists can grow, shrink and change after they are created." },
+    { "term": "Tuple", "definition": "An ordered collection written in round brackets that cannot be changed after creation. Useful for fixed groups of values." },
+    { "term": "Dictionary", "definition": "A collection of key-value pairs written in curly brackets. You look up values by a label instead of by position." },
+    { "term": "Function", "definition": "A named block of code that takes inputs, does work and may return a result. Calling the function runs its steps with the inputs you give." },
+    { "term": "List comprehension", "definition": "A short one-line way to build a new list from another collection, optionally filtering items with an if condition." },
+    { "term": "NumPy", "definition": "A Python library for fast math on arrays of numbers. Its array type and vectorized operations are the base of most AI libraries." },
+    { "term": "Array shape", "definition": "A tuple saying how many items an array has along each dimension, such as (3, 2) for three rows and two columns." },
+    { "term": "Vectorized operation", "definition": "Performing one math operation on a whole array at once instead of writing an explicit loop. The work happens in fast compiled code." },
+    { "term": "Virtual environment", "definition": "A separate folder of installed packages for one project. It keeps package versions from different projects from interfering with each other." },
+    { "term": "Traceback", "definition": "The report Python prints when an error happens. It shows the chain of calls and ends with the error type and message." },
+    { "term": "slice", "definition": "A copied range selected with start:stop notation. The start position is included and the stop position is left out." }
+  ],
+  "resources": [
+    { "title": "The Python Tutorial (official docs)", "url": "https://docs.python.org/3/tutorial/", "type": "docs", "note": "The official beginner-friendly guide to the language; chapters 3 to 5 cover lists, dictionaries, loops and functions." },
+    { "title": "Python for Beginners", "url": "https://www.python.org/about/gettingstarted/", "type": "tutorial", "note": "Official starting point with installation help and links to beginner tutorials when you need setup steps." },
+    { "title": "Automate the Boring Stuff with Python", "url": "https://automatetheboringstuff.com/", "type": "book", "note": "A free book full of small practical programs. Great for practicing loops, dictionaries and functions on real tasks." },
+    { "title": "NumPy: Absolute Beginners Guide", "url": "https://numpy.org/doc/stable/user/absolute_beginners.html", "type": "docs", "note": "Explains arrays, shapes, indexing and arithmetic with clear official examples. Read after your first Python steps." },
+    { "title": "Google's Python Class", "url": "https://developers.google.com/edu/python", "type": "course", "note": "Short lessons with exercises on lists, strings, dictionaries and files, made for people with a little programming experience." }
+  ],
+  "prerequisites": [],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Which line creates a list?",
+      "choices": ["items = [1, 2, 3]", "items = (1, 2, 3)", "items = {1, 2, 3}", "items = '1, 2, 3'"],
+      "answer": 0,
+      "explanation": "Square brackets create a list. Round brackets create a tuple, curly brackets create a set or dictionary, and quotes create a string."
+    },
+    {
+      "id": "q2",
+      "question": "What does len([10, 20, 30]) return?",
+      "choices": ["3", "2", "30", "60"],
+      "answer": 0,
+      "explanation": "len returns the number of items in the collection. The list has three items, so the answer is 3."
+    },
+    {
+      "id": "q3",
+      "question": "Which collection stores key-value pairs?",
+      "choices": ["Dictionary", "List", "Tuple", "String"],
+      "answer": 0,
+      "explanation": "A dictionary maps keys to values, like {'spam': 3, 'ham': 2}, so you can look up values by name."
+    },
+    {
+      "id": "q4",
+      "question": "What is the result of 7 // 2 in Python?",
+      "choices": ["3", "3.5", "4", "2"],
+      "answer": 0,
+      "explanation": "The // operator does floor division, dropping the decimal part. 7 divided by 2 is 3.5, so the whole part is 3."
+    },
+    {
+      "id": "q5",
+      "question": "What is the result of 7 / 2 in Python?",
+      "choices": ["3.5", "3", "4", "0.5"],
+      "answer": 0,
+      "explanation": "A single slash does true division and always returns a float. 7 / 2 equals 3.5."
+    },
+    {
+      "id": "q6",
+      "question": "What does counts.get('cat', 0) do when 'cat' is not in the dictionary?",
+      "choices": ["Returns 0 without raising an error", "Raises a KeyError", "Adds 'cat' with value 1", "Deletes the dictionary"],
+      "answer": 0,
+      "explanation": "The second argument is the default. When the key is missing, get returns 0 instead of crashing, which is perfect for counting."
+    },
+    {
+      "id": "q7",
+      "question": "Why do AI programs often use NumPy arrays instead of plain Python lists for math?",
+      "choices": ["Arrays run math on whole collections quickly in compiled code", "Arrays can only store text", "Arrays remove the need for variables", "Arrays always use less memory than a single number"],
+      "answer": 0,
+      "explanation": "NumPy performs vectorized operations in fast compiled code. One line can process millions of numbers, which is far faster than a Python loop."
+    },
+    {
+      "id": "q8",
+      "question": "What is the shape of np.array([[1, 2, 3], [4, 5, 6]])?",
+      "choices": ["(2, 3)", "(3, 2)", "(6,)", "(2, 6)"],
+      "answer": 0,
+      "explanation": "Shape lists the number of items per dimension. There are 2 rows and 3 columns, so the shape is (2, 3)."
+    },
+    {
+      "id": "q9",
+      "question": "What is a function in Python?",
+      "choices": ["A named block of code you can call again with different inputs", "A list that cannot be changed", "A package installed with pip", "A type of error message"],
+      "answer": 0,
+      "explanation": "Functions group steps under a name. You define them with def and run them by calling the name with arguments."
+    },
+    {
+      "id": "q10",
+      "question": "What is the main purpose of a virtual environment?",
+      "choices": ["Keep a project's packages separate from other projects", "Make Python code run without a computer", "Turn lists into NumPy arrays automatically", "Replace the need to write tests"],
+      "answer": 0,
+      "explanation": "A virtual environment is its own folder of packages. Different projects can then use different versions without breaking each other."
+    },
+    {
+      "id": "q11",
+      "question": "What does pip install numpy do?",
+      "choices": ["Downloads and installs the NumPy package", "Deletes NumPy from the project", "Runs a NumPy script", "Creates a new Python file"],
+      "answer": 0,
+      "explanation": "pip is Python's package installer. pip install numpy fetches the package and makes import numpy work in the current environment."
+    },
+    {
+      "id": "q12",
+      "question": "You run counts['dog'] but 'dog' is not a key in counts. What happens?",
+      "choices": ["Python raises a KeyError", "Python returns 0", "Python adds 'dog' with value 0", "Python returns None silently"],
+      "answer": 0,
+      "explanation": "Direct dictionary lookup with square brackets fails when the key is missing. Use counts.get('dog', 0) if a missing key should return a default instead."
+    }
+  ]
+}
