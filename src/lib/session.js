@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
+import { ApiError } from './api.js';
 import { prisma } from './db.js';
 
 export const getCurrentUser = cache(async () => {
@@ -34,5 +35,19 @@ export async function requireUser() {
 export async function requireAdmin() {
   const user = await requireUser();
   if (user.role !== 'ADMIN') redirect('/dashboard');
+  return user;
+}
+
+export async function requireApiUser() {
+  const user = await getCurrentUser();
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Sign in to continue.');
+  return user;
+}
+
+export async function requireApiAdmin() {
+  const user = await requireApiUser();
+  if (user.role !== 'ADMIN') {
+    throw new ApiError(403, 'FORBIDDEN', 'You do not have access to that.');
+  }
   return user;
 }

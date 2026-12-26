@@ -1,0 +1,372 @@
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: clamp(1.1rem, 2.6vw, 1.8rem);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.introTitle {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.introText {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.rules {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.88rem;
+}
+
+.questionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.progressLabel {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.questionText {
+  padding: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.optionList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  line-height: 1.5;
+  color: var(--text);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.option:hover {
+  border-color: var(--primary);
+}
+
+.optionSelected,
+.optionSelected:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.optionUnknown {
+  border-style: dashed;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.optionUnknown.optionSelected,
+.optionUnknown.optionSelected:hover {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.radio {
+  width: 16px;
+  height: 16px;
+  margin: 0.22rem 0 0;
+  flex: none;
+  accent-color: var(--primary);
+}
+
+.navRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.questionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.questionBlock + .questionBlock {
+  margin-top: 0.9rem;
+}
+
+.questionNumber {
+  display: inline-block;
+  margin-right: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.resultTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.scoreDial {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 6px solid var(--primary-soft);
+  border-top-color: var(--primary);
+  flex: none;
+}
+
+.scoreDialPass {
+  border-color: var(--success-border);
+  border-top-color: var(--success);
+}
+
+.scoreDialFail {
+  border-color: var(--warning-border);
+  border-top-color: var(--warning);
+}
+
+.scoreValue {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.scoreCaption {
+  font-size: 0.74rem;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.resultTitle {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.resultText {
+  margin: 0.3rem 0 0;
+  color: var(--text-2);
+}
+
+.areaList {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.areaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.areaName {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.areaScore {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.recommended {
+  padding: 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--success-border);
+  background: var(--success-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.recommended h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.recommended p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.94rem;
+}
+
+.sectionTitle {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+}
+
+.reviewList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.reviewItem {
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.reviewCorrect {
+  border-left-color: var(--success);
+}
+
+.reviewWrong {
+  border-left-color: var(--danger);
+}
+
+.reviewHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.reviewQuestion {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.reviewChoices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.choicePill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 0.92rem;
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+
+.choiceCorrect {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--text);
+}
+
+.choiceWrong {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--text);
+}
+
+.choiceTag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.choiceMissed {
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.9rem;
+  color: var(--text-3);
+}
+
+.explanation {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.explanation strong {
+  color: var(--text);
+}

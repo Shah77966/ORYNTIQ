@@ -456,6 +456,14 @@
   color: var(--text-3);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
 .prereqLink {
   display: inline-flex;
   align-items: center;

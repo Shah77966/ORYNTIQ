@@ -68,6 +68,7 @@ export default async function TopicPage({ params }) {
   const topic = await prisma.topic.findUnique({
     where: { slug },
     select: {
+      slug: true,
       title: true,
       area: true,
       level: true,
@@ -286,6 +287,16 @@ export default async function TopicPage({ params }) {
             ))}
           </p>
         ) : null}
+        <div className={styles.actions}>
+          <Link href={`/topics/${topic.slug}/test`} className="btn btn-primary">
+            <IconClipboard size={17} />
+            Take the topic test
+          </Link>
+          <Link href="/entry-quiz" className="btn btn-secondary">
+            <IconTarget size={17} />
+            Entry quiz
+          </Link>
+        </div>
       </header>
 
       <LessonTabs readView={readView} visualView={visualView} />

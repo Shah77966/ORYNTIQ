@@ -39,6 +39,7 @@ export const limiters = {
   resetPassword: createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }),
   study: createRateLimiter({ windowMs: 60 * 1000, max: 40 }),
   entryStart: createRateLimiter({ windowMs: 60 * 1000, max: 10 }),
+  testStart: createRateLimiter({ windowMs: 60 * 1000, max: 20 }),
   submit: createRateLimiter({ windowMs: 60 * 1000, max: 30 }),
   roadmapWrite: createRateLimiter({ windowMs: 60 * 1000, max: 20 }),
   adminWrite: createRateLimiter({ windowMs: 60 * 1000, max: 60 }),
