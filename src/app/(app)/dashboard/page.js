@@ -1,16 +1,29 @@
 import Link from 'next/link';
-import { IconBook, IconShield, IconTarget } from '@/components/icons.jsx';
+import { IconBook, IconChart, IconShield, IconTarget } from '@/components/icons.jsx';
 import styles from './Dashboard.module.css';
 import { getAreaName } from '@/lib/areas.js';
 import { topicOrder } from '@/lib/curriculum.js';
 import { prisma } from '@/lib/db.js';
+import {
+  WEAK_TEST_PERCENT,
+  computeStreak,
+  computeWeakAreas,
+  formatStudyTime,
+  pickNextTopic,
+} from '@/lib/progress.js';
 import { requireUser } from '@/lib/session.js';
 
 export const metadata = { title: 'Dashboard' };
 
+const NEXT_STEP_REASONS = {
+  'entry-quiz': 'Suggested from your last entry quiz.',
+  'next-unpassed': 'The next published topic you have not passed yet.',
+  'first-topic': 'A good place to begin.',
+};
+
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [publishedTopics, latestEntry, testsTaken] = await Promise.all([
+  const [publishedTopics, latestEntry, testsTaken, activityByDay] = await Promise.all([
     prisma.topic.findMany({
       where: { status: 'PUBLISHED' },
       orderBy: { sortOrder: 'asc' },
@@ -30,26 +43,41 @@ export default async function DashboardPage() {
     prisma.entryAttempt.findFirst({
       where: { userId: user.id, submittedAt: { not: null } },
       orderBy: { submittedAt: 'desc' },
-      select: { submittedAt: true, score: true, recommendedSlug: true },
+      select: { submittedAt: true, score: true, recommendedSlug: true, weakAreas: true },
     }),
     prisma.testAttempt.count({ where: { userId: user.id, submittedAt: { not: null } } }),
+    prisma.studyActivity.groupBy({
+      by: ['day'],
+      where: { userId: user.id },
+      _sum: { seconds: true },
+    }),
   ]);
 
   const topics = [...publishedTopics].sort((a, b) => topicOrder(a.slug) - topicOrder(b.slug));
   const completedCount = topics.filter((topic) => topic.progress[0]?.completedAt).length;
   const completedPercent = topics.length > 0 ? Math.round((completedCount / topics.length) * 100) : 0;
 
+  const activityDays = activityByDay.map((item) => item.day);
+  const totalSeconds = activityByDay.reduce((sum, item) => sum + (item._sum.seconds ?? 0), 0);
+  const streak = computeStreak(activityDays);
+
+  const weak = computeWeakAreas({
+    topicScores: topics.map((topic) => ({
+      area: topic.area,
+      bestScore: topic.progress[0]?.bestScore ?? null,
+    })),
+    entryWeakAreas: latestEntry?.weakAreas ?? [],
+  });
+
   const topicBySlug = new Map(topics.map((topic) => [topic.slug, topic]));
-  let recommended = latestEntry?.recommendedSlug
-    ? topicBySlug.get(latestEntry.recommendedSlug) ?? null
-    : null;
-  let recommendedReason = 'your suggested next topic from the entry quiz';
-  if (!recommended) {
-    recommended = topics.find((topic) => !topic.progress[0]?.completedAt) ?? null;
-    recommendedReason = latestEntry
-      ? 'the next published topic you have not passed yet'
-      : 'a good place to begin';
-  }
+  const nextStep = pickNextTopic({
+    publishedTopics: topics,
+    completedSlugs: topics
+      .filter((topic) => topic.progress[0]?.completedAt)
+      .map((topic) => topic.slug),
+    recommendedSlug: latestEntry?.recommendedSlug ?? null,
+  });
+  const recommended = nextStep ? topicBySlug.get(nextStep.slug) ?? null : null;
 
   const firstName = (user.name || '').trim().split(/\s+/)[0];
 
@@ -102,6 +130,13 @@ export default async function DashboardPage() {
               </div>
             </div>
             <div className={styles.stat}>
+              <p className={styles.statLabel}>Study streak</p>
+              <p className={styles.statValue}>
+                {streak} day{streak === 1 ? '' : 's'}
+              </p>
+              <p className={styles.statNote}>Total study time: {formatStudyTime(totalSeconds)}</p>
+            </div>
+            <div className={styles.stat}>
               <p className={styles.statLabel}>Topic tests</p>
               <p className={styles.statValue}>{testsTaken}</p>
               <p className={styles.statNote}>
@@ -138,7 +173,7 @@ export default async function DashboardPage() {
               </h2>
               <p className="muted" style={{ margin: 0 }}>
                 {recommended
-                  ? `Suggested as ${recommendedReason}.`
+                  ? NEXT_STEP_REASONS[nextStep.reason] ?? 'Your next lesson.'
                   : latestEntry
                     ? 'Retake the entry quiz any time, or keep practicing any topic.'
                     : 'Take the short entry quiz to see which areas are strong and where to start.'}
@@ -163,6 +198,76 @@ export default async function DashboardPage() {
                 </Link>
               )}
             </div>
+          </section>
+
+          <section className="card card-pad stack" aria-labelledby="weak-areas-title">
+            <div className="row">
+              <div className="spacer">
+                <div className="row" style={{ justifyContent: 'flex-start', gap: '0.5rem' }}>
+                  <span className={styles.focusIcon} aria-hidden="true">
+                    <IconChart size={18} />
+                  </span>
+                  <h2 id="weak-areas-title" style={{ margin: 0 }}>
+                    Focus areas
+                  </h2>
+                </div>
+                <p className="muted small" style={{ margin: '0.25rem 0 0' }}>
+                  {weak.source === 'tests'
+                    ? `Areas where your best topic test scores average under ${WEAK_TEST_PERCENT}%.`
+                    : weak.source === 'entry-quiz'
+                      ? 'Areas to strengthen, based on your latest entry quiz.'
+                      : 'Take the entry quiz or a topic test to see where to focus.'}
+                </p>
+              </div>
+              <Link href="/entry-quiz" className="btn btn-secondary btn-sm">
+                {latestEntry ? 'Retake entry quiz' : 'Take entry quiz'}
+              </Link>
+            </div>
+
+            {weak.breakdown.length === 0 ? (
+              <p className="muted" style={{ margin: 0 }}>
+                {weak.source === 'tests'
+                  ? `Nice work — no weak areas right now. Your topic test averages are at or above ${WEAK_TEST_PERCENT}%.`
+                  : weak.source === 'entry-quiz'
+                    ? 'All areas look strong on your entry quiz. Take topic tests to keep them sharp.'
+                    : 'Nothing to focus on yet. A short quiz will point you to the right lessons.'}
+              </p>
+            ) : (
+              <ul className={styles.focusList}>
+                {weak.breakdown.map((item) => (
+                  <li key={item.area} className={styles.focusItem}>
+                    <div className={styles.focusHead}>
+                      <strong>{item.name}</strong>
+                      {item.average !== null ? (
+                        <span className="badge badge-warning">Average {item.average}%</span>
+                      ) : (
+                        <span className="badge badge-warning">Needs work</span>
+                      )}
+                    </div>
+                    {item.average !== null ? (
+                      <div
+                        className="progress-track"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(item.average)}
+                        aria-label={`${item.name} average score`}
+                      >
+                        <div
+                          className="progress-bar"
+                          style={{ width: `${Math.min(100, Math.max(0, item.average))}%` }}
+                        />
+                      </div>
+                    ) : null}
+                    {item.topics > 0 ? (
+                      <span className={styles.focusNote}>
+                        Based on {item.topics} topic test{item.topics === 1 ? '' : 's'}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="card card-pad stack" aria-labelledby="topics-progress-title">

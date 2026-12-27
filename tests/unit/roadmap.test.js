@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RoadmapError,
   buildRoadmapOrder,
+  buildRoadmapPlan,
   collectRequiredTopics,
   computeRoadmapProgress,
   findCycle,
@@ -111,6 +112,77 @@ describe('buildRoadmapOrder', () => {
       expect(error).toBeInstanceOf(RoadmapError);
       expect(error.code).toBe('CYCLE');
     }
+  });
+});
+
+describe('buildRoadmapPlan', () => {
+  it('builds the closure of available goal topics and skips missing goal topics', () => {
+    const plan = buildRoadmapPlan(topics, ['b', 'missing-goal']);
+    expect(plan).toEqual({ ordered: ['a', 'b'], skipped: ['missing-goal'] });
+  });
+
+  it('ignores missing prerequisites while content is still being written', () => {
+    const partial = [
+      { slug: 'a', prerequisites: [], order: 0 },
+      { slug: 'b', prerequisites: ['a', 'not-published'], order: 1 },
+      { slug: 'c', prerequisites: ['b'], order: 2 },
+    ];
+    const plan = buildRoadmapPlan(partial, ['c']);
+    expect(plan).toEqual({ ordered: ['a', 'b', 'c'], skipped: [] });
+  });
+
+  it('still includes prerequisites that are not listed in the goal', () => {
+    const plan = buildRoadmapPlan(topics, ['e']);
+    expect(plan).toEqual({ ordered: ['a', 'b', 'c', 'd', 'e'], skipped: [] });
+  });
+
+  it('treats a missing prerequisite of a goal topic as unavailable, not an error', () => {
+    const partial = [
+      { slug: 'a', prerequisites: [], order: 0 },
+      { slug: 'b', prerequisites: ['a', 'ghost'], order: 1 },
+    ];
+    expect(buildRoadmapPlan(partial, ['a'])).toEqual({ ordered: ['a'], skipped: [] });
+    expect(buildRoadmapPlan(partial, ['b'])).toEqual({ ordered: ['a', 'b'], skipped: [] });
+  });
+
+  it('throws GOAL_NOT_READY when none of the goal topics are available', () => {
+    try {
+      buildRoadmapPlan(topics, ['missing-one', 'missing-two']);
+      throw new Error('should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(RoadmapError);
+      expect(error.code).toBe('GOAL_NOT_READY');
+    }
+  });
+
+  it('throws GOAL_NOT_READY for a goal with no topics', () => {
+    try {
+      buildRoadmapPlan(topics, []);
+      throw new Error('should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(RoadmapError);
+      expect(error.code).toBe('GOAL_NOT_READY');
+    }
+  });
+
+  it('detects cycles among the available topics', () => {
+    const cyclic = [
+      { slug: 'a', prerequisites: ['b'], order: 0 },
+      { slug: 'b', prerequisites: ['a'], order: 1 },
+      { slug: 'c', prerequisites: [], order: 2 },
+    ];
+    try {
+      buildRoadmapPlan(cyclic, ['a']);
+      throw new Error('should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(RoadmapError);
+      expect(error.code).toBe('CYCLE');
+    }
+  });
+
+  it('deduplicates repeated goal topics', () => {
+    const plan = buildRoadmapPlan(topics, ['b', 'b']);
+    expect(plan.ordered).toEqual(['a', 'b']);
   });
 });
 

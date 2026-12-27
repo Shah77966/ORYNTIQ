@@ -156,6 +156,41 @@ export function buildRoadmapOrder(topics, goalTopicSlugs) {
   return ordered;
 }
 
+export function buildRoadmapPlan(topics, goalTopicSlugs = []) {
+  const bySlug = indexTopics(topics);
+  const skipped = [];
+  const availableGoalTopics = [];
+  for (const slug of goalTopicSlugs) {
+    if (!bySlug.has(slug)) {
+      skipped.push(slug);
+      continue;
+    }
+    if (!availableGoalTopics.includes(slug)) availableGoalTopics.push(slug);
+  }
+  if (availableGoalTopics.length === 0) {
+    throw new RoadmapError('GOAL_NOT_READY', 'This goal needs topics that are not published yet.');
+  }
+  const included = new Set();
+  const visit = (slug) => {
+    if (included.has(slug)) return;
+    included.add(slug);
+    for (const prerequisite of bySlug.get(slug).prerequisites) {
+      if (bySlug.has(prerequisite)) visit(prerequisite);
+    }
+  };
+  for (const slug of availableGoalTopics) visit(slug);
+  const pruned = [...included].map((slug) => {
+    const topic = bySlug.get(slug);
+    return {
+      slug,
+      order: topic.order,
+      prerequisites: topic.prerequisites.filter((prerequisite) => included.has(prerequisite)),
+    };
+  });
+  const ordered = buildRoadmapOrder(pruned, availableGoalTopics);
+  return { ordered, skipped };
+}
+
 export function computeRoadmapProgress(orderedSlugs, completedSlugs) {
   const completed = completedSlugs instanceof Set ? completedSlugs : new Set(completedSlugs);
   const total = orderedSlugs.length;

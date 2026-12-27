@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import LessonTabs from '@/components/LessonTabs.jsx';
 import Markdown from '@/components/Markdown.jsx';
 import MermaidDiagram from '@/components/MermaidDiagram.jsx';
+import StudyHeartbeat from '@/components/StudyHeartbeat.jsx';
 import VisualSteps from '@/components/VisualSteps.jsx';
 import {
   IconBook,
@@ -298,6 +299,8 @@ export default async function TopicPage({ params }) {
           </Link>
         </div>
       </header>
+
+      <StudyHeartbeat slug={topic.slug} />
 
       <LessonTabs readView={readView} visualView={visualView} />
 

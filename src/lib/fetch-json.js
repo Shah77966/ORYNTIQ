@@ -1,10 +1,10 @@
-export async function postJson(url, body) {
+async function sendJson(method, url, body) {
   let response;
   try {
     response = await fetch(url, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body ?? {}),
+      body: body === undefined ? undefined : JSON.stringify(body ?? {}),
       credentials: 'same-origin',
     });
   } catch {
@@ -26,4 +26,16 @@ export async function postJson(url, body) {
     throw error;
   }
   return data;
+}
+
+export function postJson(url, body) {
+  return sendJson('POST', url, body ?? {});
+}
+
+export function patchJson(url, body) {
+  return sendJson('PATCH', url, body ?? {});
+}
+
+export function deleteJson(url) {
+  return sendJson('DELETE', url);
 }
