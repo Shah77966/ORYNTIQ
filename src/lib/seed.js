@@ -1,28 +1,8 @@
 import { prisma } from './db.js';
+import { buildLessonContent } from './content-schema.js';
 import { topicOrder } from './curriculum.js';
 import { hashPassword } from './passwords.js';
 import { emailSchema, passwordSchema } from './validation.js';
-
-function lessonContent(topic) {
-  return {
-    title: topic.title,
-    area: topic.area,
-    level: topic.level,
-    minutes: topic.minutes,
-    summary: topic.summary,
-    whyItMatters: topic.whyItMatters,
-    simple: topic.simple,
-    deep: topic.deep,
-    workedExample: topic.workedExample,
-    exercise: topic.exercise,
-    mistakes: topic.mistakes,
-    diagram: topic.diagram,
-    diagramCaption: topic.diagramCaption,
-    visualSteps: topic.visualSteps,
-    glossary: topic.glossary,
-    resources: topic.resources,
-  };
-}
 
 export async function seedTopics(topics) {
   const summary = { created: 0, updated: 0, prerequisites: 0, questions: 0 };
@@ -36,7 +16,7 @@ export async function seedTopics(topics) {
       minutes: topic.minutes,
       summary: topic.summary,
       sortOrder: topicOrder(topic.slug),
-      content: lessonContent(topic),
+      content: buildLessonContent(topic),
     };
     const existing = await prisma.topic.findUnique({ where: { slug: topic.slug } });
     const record = existing

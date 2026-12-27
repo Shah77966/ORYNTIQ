@@ -36,6 +36,10 @@ export function patchJson(url, body) {
   return sendJson('PATCH', url, body ?? {});
 }
 
+export function putJson(url, body) {
+  return sendJson('PUT', url, body ?? {});
+}
+
 export function deleteJson(url) {
   return sendJson('DELETE', url);
 }

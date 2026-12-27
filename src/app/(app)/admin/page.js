@@ -1,30 +1,27 @@
+import Link from 'next/link';
+import AdminNav from '@/components/AdminNav.jsx';
+import { IconDownload, IconPencil, IconUsers } from '@/components/icons.jsx';
+import styles from '@/components/Admin.module.css';
+import { getAdminCounts, getLearnerSummaries } from '@/lib/admin-queries.js';
+import { formatDate, formatDateTime } from '@/lib/dates.js';
 import { requireAdmin } from '@/lib/session.js';
-import { prisma } from '@/lib/db.js';
 
 export const metadata = { title: 'Admin' };
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [totalUsers, totalLearners, disabledUsers, recentUsers] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { role: 'LEARNER' } }),
-    prisma.user.count({ where: { disabledAt: { not: null } } }),
-    prisma.user.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 10,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        disabledAt: true,
-        createdAt: true,
-        lastActiveAt: true,
-      },
-    }),
-  ]);
+  const [counts, learners] = await Promise.all([getAdminCounts(), getLearnerSummaries()]);
+  const recentUsers = learners.slice(0, 8);
 
-  const formatter = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+  const stats = [
+    { label: 'All accounts', value: counts.totalUsers },
+    { label: 'Learners', value: counts.totalLearners },
+    { label: 'Disabled', value: counts.disabledUsers },
+    { label: 'Published lessons', value: counts.publishedTopics },
+    { label: 'Draft lessons', value: counts.draftTopics },
+    { label: 'Roadmaps', value: counts.totalRoadmaps },
+    { label: 'Submitted tests', value: counts.submittedTests },
+  ];
 
   return (
     <div className="stack">
@@ -32,63 +29,135 @@ export default async function AdminPage() {
         <div>
           <p className="eyebrow">Admin</p>
           <h1>Admin overview</h1>
-          <p>Manage learners, review progress and publish content.</p>
+          <p>Manage learners, review progress, edit content and export data.</p>
         </div>
       </header>
 
-      <div className="card card-pad" style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-        <div>
-          <div className="muted small">All accounts</div>
-          <div style={{ fontSize: '1.7rem', fontWeight: 800 }}>{totalUsers}</div>
-        </div>
-        <div>
-          <div className="muted small">Learners</div>
-          <div style={{ fontSize: '1.7rem', fontWeight: 800 }}>{totalLearners}</div>
-        </div>
-        <div>
-          <div className="muted small">Disabled</div>
-          <div style={{ fontSize: '1.7rem', fontWeight: 800 }}>{disabledUsers}</div>
-        </div>
+      <AdminNav active="overview" />
+
+      <div className={styles.stats} aria-label="Platform totals">
+        {stats.map((stat) => (
+          <div key={stat.label} className={styles.stat}>
+            <p className={styles.statLabel}>{stat.label}</p>
+            <p className={styles.statValue}>{stat.value}</p>
+          </div>
+        ))}
       </div>
 
-      <section className="card card-pad" aria-labelledby="recent-accounts">
-        <h2 id="recent-accounts" style={{ fontSize: '1.2rem' }}>
-          Recent accounts
-        </h2>
+      <div className={styles.quickGrid}>
+        <Link href="/admin/learners" className={`card card-pad card-hover ${styles.quickCard}`}>
+          <span className={styles.quickIcon} aria-hidden="true">
+            <IconUsers size={20} />
+          </span>
+          <h2>Manage learners</h2>
+          <p className="muted small">
+            Review scores, weak areas, study time and last activity. Disable or re-enable
+            accounts.
+          </p>
+        </Link>
+        <Link href="/admin/content" className={`card card-pad card-hover ${styles.quickCard}`}>
+          <span className={styles.quickIcon} aria-hidden="true">
+            <IconPencil size={20} />
+          </span>
+          <h2>Edit content</h2>
+          <p className="muted small">
+            Change lesson text and quiz questions, publish drafts or move a lesson back to
+            draft.
+          </p>
+        </Link>
+        <a
+          href="/api/admin/export?type=learners"
+          download
+          className={`card card-pad card-hover ${styles.quickCard}`}
+        >
+          <span className={styles.quickIcon} aria-hidden="true">
+            <IconDownload size={20} />
+          </span>
+          <h2>Learners CSV</h2>
+          <p className="muted small">
+            Download every account with completion counts, test totals and study time.
+          </p>
+        </a>
+        <a
+          href="/api/admin/export?type=attempts"
+          download
+          className={`card card-pad card-hover ${styles.quickCard}`}
+        >
+          <span className={styles.quickIcon} aria-hidden="true">
+            <IconDownload size={20} />
+          </span>
+          <h2>Test attempts CSV</h2>
+          <p className="muted small">
+            Download submitted topic test attempts with scores, results and timestamps.
+          </p>
+        </a>
+      </div>
+
+      <section className="card card-pad stack" aria-labelledby="recent-accounts">
+        <div className="row">
+          <div className="spacer">
+            <h2 id="recent-accounts" style={{ margin: 0, fontSize: '1.2rem' }}>
+              Recent accounts
+            </h2>
+            <p className="muted small" style={{ margin: '0.25rem 0 0' }}>
+              The newest accounts first.
+            </p>
+          </div>
+          <Link href="/admin/learners" className="btn btn-secondary btn-sm">
+            View all learners
+          </Link>
+        </div>
+
         {recentUsers.length === 0 ? (
           <div className="empty-state">
             <p>No accounts yet.</p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem' }}>
+          <div className={styles.tableWrap}>
+            <table className={`${styles.table} ${styles.tableWide}`}>
               <thead>
-                <tr style={{ textAlign: 'left', color: 'var(--text-3)' }}>
-                  <th style={{ padding: '0.5rem 0.6rem' }}>Name</th>
-                  <th style={{ padding: '0.5rem 0.6rem' }}>Email</th>
-                  <th style={{ padding: '0.5rem 0.6rem' }}>Role</th>
-                  <th style={{ padding: '0.5rem 0.6rem' }}>Status</th>
-                  <th style={{ padding: '0.5rem 0.6rem' }}>Joined</th>
+                <tr>
+                  <th>Account</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Completed topics</th>
+                  <th>Topic tests</th>
+                  <th>Last active</th>
+                  <th>Joined</th>
                 </tr>
               </thead>
               <tbody>
-                {recentUsers.map((user) => (
-                  <tr key={user.id} style={{ borderTop: '1px solid var(--border)' }}>
-                    <td style={{ padding: '0.55rem 0.6rem' }}>{user.name || '—'}</td>
-                    <td style={{ padding: '0.55rem 0.6rem' }}>{user.email}</td>
-                    <td style={{ padding: '0.55rem 0.6rem' }}>
-                      <span className={`badge ${user.role === 'ADMIN' ? 'badge-primary' : ''}`}>
-                        {user.role === 'ADMIN' ? 'Admin' : 'Learner'}
+                {recentUsers.map((learner) => (
+                  <tr key={learner.id}>
+                    <td className={styles.accountCell}>
+                      <Link
+                        href={`/admin/learners/${learner.id}`}
+                        className={styles.link}
+                      >
+                        {learner.name || learner.email}
+                      </Link>
+                      <span className={styles.accountEmail}>{learner.email}</span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${learner.role === 'ADMIN' ? 'badge-primary' : ''}`}
+                      >
+                        {learner.role === 'ADMIN' ? 'Admin' : 'Learner'}
                       </span>
                     </td>
-                    <td style={{ padding: '0.55rem 0.6rem' }}>
-                      {user.disabledAt ? (
+                    <td>
+                      {learner.disabled ? (
                         <span className="badge badge-danger">Disabled</span>
                       ) : (
                         <span className="badge badge-success">Active</span>
                       )}
                     </td>
-                    <td style={{ padding: '0.55rem 0.6rem' }}>{formatter.format(user.createdAt)}</td>
+                    <td>{learner.completedTopics}</td>
+                    <td>{learner.testAttempts}</td>
+                    <td className={styles.nowrap}>
+                      {learner.lastActiveAt ? formatDateTime(learner.lastActiveAt) : 'Never'}
+                    </td>
+                    <td className={styles.nowrap}>{formatDate(learner.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

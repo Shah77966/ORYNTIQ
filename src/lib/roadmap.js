@@ -84,6 +84,30 @@ export function validatePrerequisiteGraph(topics) {
   return true;
 }
 
+export function findPublishedDependents(topics, slug) {
+  const dependentsByPrerequisite = new Map();
+  for (const topic of topics) {
+    for (const prerequisite of topic.prerequisites ?? []) {
+      const list = dependentsByPrerequisite.get(prerequisite) ?? [];
+      list.push(topic);
+      dependentsByPrerequisite.set(prerequisite, list);
+    }
+  }
+  const visited = new Set([slug]);
+  const queue = [slug];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    for (const dependent of dependentsByPrerequisite.get(current) ?? []) {
+      if (visited.has(dependent.slug)) continue;
+      visited.add(dependent.slug);
+      queue.push(dependent.slug);
+    }
+  }
+  return topics.filter(
+    (topic) => topic.slug !== slug && visited.has(topic.slug) && topic.status === 'PUBLISHED',
+  );
+}
+
 export function collectRequiredTopics(topics, goalTopicSlugs) {
   const bySlug = indexTopics(topics);
   const needed = new Set();

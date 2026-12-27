@@ -278,3 +278,28 @@ export function formatContentIssues(error) {
     message: issue.message,
   }));
 }
+
+const LESSON_CONTENT_KEYS = [
+  'title',
+  'area',
+  'level',
+  'minutes',
+  'summary',
+  'whyItMatters',
+  'simple',
+  'deep',
+  'workedExample',
+  'exercise',
+  'mistakes',
+  'diagram',
+  'diagramCaption',
+  'visualSteps',
+  'glossary',
+  'resources',
+];
+
+export function buildLessonContent(data) {
+  const content = {};
+  for (const key of LESSON_CONTENT_KEYS) content[key] = data[key];
+  return content;
+}

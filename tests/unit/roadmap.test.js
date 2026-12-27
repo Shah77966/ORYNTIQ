@@ -6,6 +6,7 @@ import {
   collectRequiredTopics,
   computeRoadmapProgress,
   findCycle,
+  findPublishedDependents,
   validatePrerequisiteGraph,
 } from '../../src/lib/roadmap.js';
 
@@ -227,5 +228,44 @@ describe('computeRoadmapProgress', () => {
       nextSlug: null,
       done: false,
     });
+  });
+});
+
+describe('findPublishedDependents', () => {
+  const graph = [
+    { slug: 'a', title: 'Topic A', status: 'PUBLISHED', prerequisites: [] },
+    { slug: 'b', title: 'Topic B', status: 'PUBLISHED', prerequisites: ['a'] },
+    { slug: 'c', title: 'Topic C', status: 'PUBLISHED', prerequisites: ['b'] },
+    { slug: 'd', title: 'Topic D', status: 'DRAFT', prerequisites: ['a'] },
+    { slug: 'e', title: 'Topic E', status: 'PUBLISHED', prerequisites: ['d'] },
+    { slug: 'f', title: 'Topic F', status: 'PUBLISHED', prerequisites: [] },
+  ];
+
+  it('finds direct and transitive published dependents', () => {
+    expect(findPublishedDependents(graph, 'a').map((topic) => topic.slug)).toEqual([
+      'b',
+      'c',
+      'e',
+    ]);
+  });
+
+  it('skips draft dependents but keeps published topics behind them', () => {
+    const dependents = findPublishedDependents(graph, 'a');
+    expect(dependents.some((topic) => topic.slug === 'd')).toBe(false);
+    expect(dependents.some((topic) => topic.slug === 'e')).toBe(true);
+  });
+
+  it('returns nothing for a leaf or unknown topic', () => {
+    expect(findPublishedDependents(graph, 'c')).toEqual([]);
+    expect(findPublishedDependents(graph, 'f')).toEqual([]);
+    expect(findPublishedDependents(graph, 'ghost')).toEqual([]);
+  });
+
+  it('never returns the topic itself, even in a cycle', () => {
+    const cyclic = [
+      { slug: 'a', title: 'Topic A', status: 'PUBLISHED', prerequisites: ['b'] },
+      { slug: 'b', title: 'Topic B', status: 'PUBLISHED', prerequisites: ['a'] },
+    ];
+    expect(findPublishedDependents(cyclic, 'a').map((topic) => topic.slug)).toEqual(['b']);
   });
 });

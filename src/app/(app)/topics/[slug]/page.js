@@ -23,7 +23,7 @@ import { getAreaName } from '@/lib/areas.js';
 import { lessonContentSchema } from '@/lib/content-schema.js';
 import { topicOrder } from '@/lib/curriculum.js';
 import { prisma } from '@/lib/db.js';
-import { requireUser } from '@/lib/session.js';
+import { getCurrentUser, requireUser } from '@/lib/session.js';
 
 const LEVEL_LABELS = {
   beginner: 'Beginner',
@@ -33,11 +33,13 @@ const LEVEL_LABELS = {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+  const user = await getCurrentUser();
+  if (!user) return { title: 'Topic' };
   const topic = await prisma.topic.findUnique({
     where: { slug },
     select: { title: true, summary: true, status: true },
   });
-  if (!topic || topic.status !== 'PUBLISHED') return { title: 'Topic' };
+  if (!topic || (topic.status !== 'PUBLISHED' && user.role !== 'ADMIN')) notFound();
   return { title: topic.title, description: topic.summary };
 }
 
