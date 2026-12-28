@@ -1,0 +1,14 @@
+{
+	admin off
+}
+
+{$APP_DOMAIN:localhost} {
+	tls internal
+	encode zstd gzip
+
+	reverse_proxy app:3000
+
+	header {
+		-Server
+	}
+}

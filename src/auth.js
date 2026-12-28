@@ -9,6 +9,7 @@ import { logger } from '@/lib/logger';
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
   trustHost: process.env.AUTH_TRUST_HOST === 'true',
+  ...(process.env.COOKIE_SECURE === 'true' ? { useSecureCookies: true } : {}),
   pages: { signIn: '/signin' },
   session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 7 },
   providers: [
