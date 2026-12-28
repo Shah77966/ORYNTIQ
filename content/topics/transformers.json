@@ -1,0 +1,197 @@
+{
+  "slug": "transformers",
+  "title": "Transformers and Attention",
+  "area": "deep-learning",
+  "level": "intermediate",
+  "minutes": 60,
+  "summary": "Learn how transformers use attention to understand sequences: tokens and embeddings, queries, keys, values, multi-head attention, positional information and the encoder-decoder stack.",
+  "whyItMatters": [
+    "Transformers are the architecture behind almost every modern AI tool you have used. Chatbots, translation apps, code assistants and search features all rely on them. The idea was introduced in 2017 in a research paper called Attention Is All You Need. Before that, text models read one step at a time. The transformer changed the game by letting every part of the input look at every other part and decide what matters. Learning this idea gives you a map for the rest of modern AI.",
+    "Older sequence models such as RNNs and LSTMs carried a hidden state from step to step. Every new word had to pass through that one narrow memory, so details from far back could fade. They also had to process tokens in order, which made training slow on modern hardware. Attention solves both problems. Each position can connect directly to any other position, and the whole sequence can be processed in parallel. That is why transformers made it practical to train on huge amounts of text.",
+    "This lesson connects the neural networks and sequence lessons to the large language models you will meet next. Terms like attention, token and embedding appear in every paper and product description. Knowing how the pieces fit helps you reason about why models make mistakes, why context length matters and why fine-tuning works."
+  ],
+  "simple": [
+    "A transformer does not read letters or words directly. First, a **tokenizer** splits the text into **tokens**, which are short pieces such as whole common words, parts of long words or punctuation. Each token has an ID number from a fixed vocabulary. The model looks up each ID in a big table and gets a **token embedding**, a list of numbers such as 768 values. These numbers are learned during training, so tokens used in similar ways end up with similar patterns. A sentence becomes a grid of numbers: one row per token, one column per embedding dimension.",
+    "The heart of the transformer is **self-attention**. Imagine a room where every token can ask a question and every other token can answer. When the model reads the word 'it' in 'The cat sat on the mat because it was tired', attention lets 'it' look at all the other tokens and put the most weight on 'cat'. The result for 'it' becomes a mix of information mostly from 'cat', plus a little from the other words. This happens for every token at the same time. That direct link is why transformers handle long-range dependencies so well.",
+    "Each token produces three vectors: a **query**, a **key** and a **value**. The query is the question the token is asking, the key is a label describing what the token offers, and the value is the content it would pass along. We compare a query with every key using a **dot product**, a quick way to measure how similar two vectors are. Those scores are turned into **weights** by **softmax**, a function that makes all weights positive and makes them add up to one. The output for the token is the weighted sum of all the values. A big weight means that token's value matters more.",
+    "One attention pattern is not enough. **Multi-head attention** runs several attention calculations in parallel, each with its own learned query, key and value weights. Different **heads** can focus on different things: one head may track nearby words, another may link pronouns to nouns, and another may connect verbs to subjects. Each head produces its own output, and the outputs are joined and mixed by a final linear layer. This gives the model several ways to look at the same sentence at once.",
+    "Attention compares tokens without caring where they sit. Shuffle the tokens and the scores would be the same. To fix this, the model adds **positional encodings** to the token embeddings. These are vectors that carry information about each position, such as first, second or tenth. Now the input for a token combines what it is with where it is. Position can be encoded with sine and cosine waves or learned during training, and modern models often use related tricks.",
+    "A full transformer block adds two more pieces. A **feed-forward network** is a small neural network applied to each token separately, which lets the model think about what it gathered from attention. **Residual connections** add the input back to the output of each sub-layer, and **layer normalization** keeps the numbers in a stable range. Stacking many such blocks builds an **encoder** or a **decoder**. Encoders read the whole input and build rich representations. Decoders generate output one token at a time while looking only at tokens that came before. Many translation models use both, while chat models like GPT use only the decoder."
+  ],
+  "deep": [
+    "### Tokens and embeddings in detail\n\nText is turned into numbers in two steps. A tokenizer, often built with an algorithm called byte-pair encoding, learns a vocabulary of common character sequences. Common words become one token; rare words are split into pieces. For example, 'unbelievable' might become 'un', 'believ' and 'able'. The model's input is the list of token IDs. Each ID indexes a row in the embedding matrix, which has one row per vocabulary entry. After lookup, every token is a vector, for example 512 numbers, and a sequence of 200 tokens becomes a 200 by 512 matrix.\n\nPretrained models usually add a special beginning-of-sequence token and sometimes end-of-sequence tokens. The maximum number of tokens a model can read at once is its context length. With attention, every token's new representation depends on other tokens, so the same word can mean different things in different sentences. The embedding for 'bank' starts the same in every sentence, but after a few attention layers its vector shifts toward 'river' in one context and toward 'money' in another.",
+    "### Scaled dot-product attention\n\nGiven a matrix of queries Q, keys K and values V, attention is computed as `softmax(Q K^T / sqrt(d_k)) V`. Read it in four steps. First, multiply each query by every key to get a score. Second, divide every score by the square root of the key vector size d_k. Third, apply softmax to each row so the weights are positive and sum to one. Fourth, take the weighted average of the value rows. If keys and queries have length 64, the scale is sqrt(64) = 8.\n\nWhy the square root? Dot products of longer vectors grow larger because more terms are added. Without scaling, large scores push softmax into a very sharp shape, where one token gets almost all the weight. Gradients then become tiny and learning slows. Dividing by the square root keeps scores in a reasonable range.\n\nFor a sequence of n tokens, every token is compared with every other token, which is about n squared comparisons. That is cheap for a paragraph and expensive for a long book. It is also part of the reason context limits exist. In a decoder, a **causal mask** sets the scores for future tokens to minus infinity before softmax, so a position can only look at itself and earlier tokens. That is how a model can be trained to predict the next token without peeking at the answer.",
+    "### The rest of a transformer block\n\nWith h heads, the model runs h attention operations in parallel. Each head has its own query, key and value projections, often shrinking the vector size to d_model divided by h so the total cost stays similar. The h outputs are concatenated and passed through an output projection. The result is added to the input through a residual connection, then normalized with layer normalization. A second sub-layer is the feed-forward network: two linear layers with a non-linear activation such as ReLU or GELU in between, applied independently to each token. It typically expands the vector to about four times the model size and projects it back.\n\nThe same pattern repeats in every block. Attention mixes information between tokens, the feed-forward network does per-token processing, residuals keep a clean path for information and gradients, and normalization keeps values stable. Real models stack a few blocks in small experiments and dozens or hundreds in large ones. Parameters live mostly in the attention projections and the feed-forward layers, which is why 'billions of parameters' is really mostly a lot of matrices.",
+    "### Encoder, decoder and how they are used\n\nThe original transformer had an **encoder** stack and a **decoder** stack. The encoder reads the input sequence with full bidirectional attention, meaning every token can look at every other token. The decoder generates the output one token at a time, using masked self-attention so it cannot see future output tokens, plus cross-attention that lets it look at the encoder's output. Translation fits this shape: the encoder reads the English sentence, and the decoder writes the French translation.\n\nThree family shapes became common. **Encoder-only** models such as BERT read a whole text and produce a useful representation for tasks like classification, search or named entity recognition. **Decoder-only** models such as the GPT family predict the next token and are the basis of modern chat assistants. **Encoder-decoder** models such as T5 are used for tasks that map one sequence to another, including translation and summarization. All three use the same building blocks; what changes is which masks are applied and what the training objective is.",
+    "### Why transformers won, and their limits\n\nTwo properties made transformers dominate. Parallelism: attention computations across positions can run as large matrix multiplications on GPUs, so training scales to huge datasets. And transfer learning: a model pretrained to predict masked or next tokens learns general language patterns that can be adapted to many tasks with small amounts of labeled data. Combining these with more layers, more data and more compute produced steady improvements, a pattern often called scaling laws.\n\nTransformers are not magic. Attention cost grows with the square of sequence length, so long documents need tricks such as sliding windows or approximate attention. They can be confident and wrong, because they learn statistical patterns rather than reading facts from a database. They also need position information injected explicitly, and very long or unusual inputs can still confuse them. Knowing the architecture helps you see why features like context windows, retrieval and careful prompting exist."
+  ],
+  "workedExample": {
+    "title": "Compute scaled dot-product attention by hand and in code",
+    "scenario": "A tiny attention layer has three tokens and vectors of length 2. The queries, keys and values are given below. The queries and keys are identical in this toy example, which makes the similarity scores easy to check. You will compute the scaled scores, turn them into weights with softmax, and mix the values to get one new vector per token.",
+    "steps": [
+      "For each query, take the dot product with every key. With three tokens, that gives three raw scores per token.",
+      "Divide each score by the square root of 2, which is about 1.414, so the values stay in a reasonable range.",
+      "Apply softmax to each row of three scaled scores so the weights are positive and add up to 1.",
+      "Multiply each weight by the matching value vector and add the results to get the new vector for that token.",
+      "Read the weights for token 1 and notice that it puts much more attention on tokens 1 and 3 than on token 2, because its query is most similar to those keys."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\ndef softmax(values):\n    exps = [math.exp(v) for v in values]\n    total = sum(exps)\n    return [e / total for e in exps]\n\ndef attention(Q, K, V):\n    d_k = len(K[0])\n    results = []\n    for q in Q:\n        scores = [sum(q[i] * k[i] for i in range(d_k)) for k in K]\n        scaled = [s / math.sqrt(d_k) for s in scores]\n        weights = softmax(scaled)\n        out = [\n            sum(weights[j] * V[j][i] for j in range(len(V)))\n            for i in range(len(V[0]))\n        ]\n        results.append((weights, out))\n    return results\n\nQ = [[1, 0], [0, 1], [1, 1]]\nK = [[1, 0], [0, 1], [1, 1]]\nV = [[1, 0], [0, 1], [0.5, 0.5]]\n\nfor token, (weights, out) in enumerate(attention(Q, K, V), start=1):\n    w = [round(x, 3) for x in weights]\n    o = [round(x, 3) for x in out]\n    print(f'token {token}: weights={w} sum={sum(w):.2f} out={o}')"
+    },
+    "result": "Token 1 has raw scores 1, 0 and 1. After scaling they become 0.707, 0 and 0.707, and softmax gives weights of about 0.401, 0.198 and 0.401. Its new vector is `0.401 * [1, 0] + 0.198 * [0, 1] + 0.401 * [0.5, 0.5]`, which is about `[0.602, 0.398]`. Token 2 is the mirror image because its query matches key 2 best: weights 0.198, 0.401, 0.401 and output `[0.398, 0.602]`. Token 3 has query `[1, 1]`, so it scores 1, 1 and 2; after scaling and softmax its weights are about 0.248, 0.248 and 0.503, and its output is `[0.500, 0.500]`. The printed sums are 1.00, which confirms the softmax rows are valid probability weights. In a real transformer these vectors would be much longer, there would be several heads, and the Q, K and V matrices would be produced from the token embeddings by learned weights."
+  },
+  "exercise": {
+    "prompt": "A two-token sequence has queries `Q = [[2, 0], [0, 1]]`, keys `K = [[2, 0], [0, 1]]` and values `V = [[1, 1], [0, 2]]`. Complete the `attention` function so it computes the scaled scores, the softmax weights and the output vector for each token. Print the weights rounded to three decimals and check that each row sums to about 1.\n\nAs a check by hand: for token 1 the raw scores are 4 and 0, and the scale is the square root of 2.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\ndef softmax(values):\n    exps = [math.exp(v) for v in values]\n    total = sum(exps)\n    return [e / total for e in exps]\n\ndef attention(Q, K, V):\n    d_k = len(K[0])\n    results = []\n    for q in Q:\n        # TODO: dot product of q with every key\n        scores = [...]\n        # TODO: divide every score by math.sqrt(d_k)\n        scaled = [...]\n        weights = softmax(scaled)\n        # TODO: weighted sum of the value rows\n        out = [...]\n        results.append((weights, out))\n    return results\n\nQ = [[2, 0], [0, 1]]\nK = [[2, 0], [0, 1]]\nV = [[1, 1], [0, 2]]\n\nfor i, (weights, out) in enumerate(attention(Q, K, V), start=1):\n    w = [round(x, 3) for x in weights]\n    o = [round(x, 3) for x in out]\n    print(i, w, round(sum(w), 3), o)"
+    },
+    "hints": [
+      "The dot product of two length-2 vectors is `q[0]*k[0] + q[1]*k[1]`. Use a loop or a generator with `sum` over the keys.",
+      "The scale factor is `math.sqrt(d_k)`, which is about 1.414 for vectors of length 2. Divide all three scores by it before calling softmax.",
+      "For the output, add `weights[j] * V[j][i]` over all value rows j, for each dimension i of the value vector.",
+      "Token 1 should give weights near 0.944 and 0.056 because the scaled scores are 2.828 and 0. Token 2 should give weights near 0.330 and 0.670."
+    ],
+    "solution": "For token 1 the query is `[2, 0]`. Its dot products with keys `[2, 0]` and `[0, 1]` are 4 and 0. Dividing by the square root of 2 gives 2.828 and 0. Softmax of those is about 0.944 and 0.056. The output is `0.944 * [1, 1] + 0.056 * [0, 2]`, which is about `[0.944, 1.056]`.\n\nFor token 2 the query is `[0, 1]`. The dot products are 0 and 1, scaled to 0 and 0.707. Softmax gives about 0.330 and 0.670. The output is `0.330 * [1, 1] + 0.670 * [0, 2]`, which is about `[0.330, 1.670]`. Each weight row adds up to 1.000, as softmax guarantees.\n\nSolution code:\n\n```python\nimport math\n\ndef softmax(values):\n    exps = [math.exp(v) for v in values]\n    total = sum(exps)\n    return [e / total for e in exps]\n\ndef attention(Q, K, V):\n    d_k = len(K[0])\n    results = []\n    for q in Q:\n        scores = [sum(q[i] * k[i] for i in range(d_k)) for k in K]\n        scaled = [s / math.sqrt(d_k) for s in scores]\n        weights = softmax(scaled)\n        out = [\n            sum(weights[j] * V[j][i] for j in range(len(V)))\n            for i in range(len(V[0]))\n        ]\n        results.append((weights, out))\n    return results\n\nfor i, (weights, out) in enumerate(attention([[2, 0], [0, 1]], [[2, 0], [0, 1]], [[1, 1], [0, 2]]), start=1):\n    w = [round(x, 3) for x in weights]\n    print(i, w, round(sum(w), 3), [round(x, 3) for x in out])\n# 1 [0.944, 0.056] 1.0 [0.944, 1.056]\n# 2 [0.33, 0.67] 1.0 [0.33, 1.67]\n```"
+  },
+  "mistakes": [
+    "Thinking self-attention understands word order on its own. Attention compares tokens without position, so positional encodings are what tell the model that order matters.",
+    "Forgetting to scale the dot products in scaled dot-product attention. Large scores make softmax too sharp, which leads to tiny gradients and unstable training.",
+    "Applying softmax across columns instead of rows. Softmax must be applied to each query's scores across the keys, so every token's weights add up to one.",
+    "Confusing queries, keys and values. The query is what a token asks, the key is what a token matches against, and the value is the content that gets mixed into the output.",
+    "Letting a decoder see future tokens during training. Without a causal mask the model would learn to copy the answer instead of predicting it.",
+    "Adding positional information in the wrong place, such as only after attention instead of to the token embeddings, which leaves order invisible to the first layers.",
+    "Assuming a bigger context window is always better. Attention cost grows quickly with sequence length, so very long inputs are slower and more expensive."
+  ],
+  "diagram": "flowchart TD\n  A[Text input] --> B[Tokenizer splits text into tokens]\n  B --> C[Token IDs and embeddings]\n  C --> D[Add positional information]\n  D --> E[Multi-head self-attention]\n  E --> F[Add and normalize]\n  F --> G[Feed-forward network]\n  G --> H[Add and normalize]\n  H --> I[Repeat with more blocks]\n  I --> J[Output vectors or next-token prediction]",
+  "diagramCaption": "A transformer turns text into tokens, adds position information, then repeats attention and feed-forward blocks before producing output vectors or predictions.",
+  "visualSteps": [
+    {
+      "title": "From text to tokens and vectors",
+      "description": "A tokenizer cuts the sentence into tokens. Each token becomes an ID, then an embedding vector, and a position vector is added to it.",
+      "diagram": "flowchart LR\n  A[Text: The cat sat] --> B[Tokenizer]\n  B --> C[Tokens: The cat sat]\n  C --> D[Token embeddings]\n  D --> E[Add positional encoding]\n  E --> F[Vectors ready for attention]"
+    },
+    {
+      "title": "Queries, keys and values in self-attention",
+      "description": "Each token makes a query and a key. Query scores are compared with every key, softmax turns the scores into weights, and the weights combine the value vectors.",
+      "diagram": "flowchart LR\n  A[Token vector] --> B[Query]\n  A --> C[Key]\n  A --> D[Value]\n  B --> E[Score with every key]\n  C --> E\n  E --> F[Scale then softmax]\n  F --> G[Weighted sum of values]\n  D --> G\n  G --> H[New token vector]"
+    },
+    {
+      "title": "One transformer block",
+      "description": "Attention lets tokens share information, then a feed-forward network processes each token. Residual connections and layer normalization keep the block stable so many can be stacked.",
+      "diagram": "flowchart TD\n  A[Input vectors] --> B[Multi-head attention]\n  B --> C[Add input and normalize]\n  A --> C\n  C --> D[Feed-forward network]\n  D --> E[Add and normalize]\n  C --> E\n  E --> F[Output vectors to next block or to a prediction]"
+    }
+  ],
+  "glossary": [
+    { "term": "Token", "definition": "A small piece of text, such as a word, part of a word or punctuation mark, that a model treats as one unit." },
+    { "term": "Token embedding", "definition": "A learned list of numbers that represents a token's meaning inside the model." },
+    { "term": "Self-attention", "definition": "A mechanism that lets every token look at other tokens in the same sequence and mix in the information that matters most." },
+    { "term": "Query", "definition": "A vector a token uses to ask which other tokens are relevant to it during attention." },
+    { "term": "Key", "definition": "A vector that describes what a token offers, used to match against other tokens' queries." },
+    { "term": "Value", "definition": "A vector holding a token's content, which gets mixed into outputs according to attention weights." },
+    { "term": "Scaled dot-product attention", "definition": "Attention that scores query and key pairs with a dot product, divides by the square root of the key size, applies softmax and mixes the values." },
+    { "term": "Softmax", "definition": "A function that turns raw scores into positive probabilities that add up to one." },
+    { "term": "Multi-head attention", "definition": "Running several attention heads in parallel so the model can learn different kinds of relationships at the same time." },
+    { "term": "Positional encoding", "definition": "A vector added to token embeddings to tell the model where each token sits in the sequence." },
+    { "term": "Residual connection", "definition": "A shortcut that adds a layer's input to its output, which helps information and gradients flow through deep networks." },
+    { "term": "Layer normalization", "definition": "A step that rescales the numbers inside a layer so they stay in a stable range and training remains smooth." },
+    { "term": "Encoder", "definition": "A transformer stack that reads the whole input with full attention and builds contextual representations for each token." },
+    { "term": "Decoder", "definition": "A transformer stack that generates output one token at a time, using masked attention so it only sees earlier tokens." }
+  ],
+  "resources": [
+    { "title": "The Illustrated Transformer", "url": "https://jalammar.github.io/illustrated-transformer/", "type": "article", "note": "A clear visual walkthrough of self-attention, multi-head attention, positional encoding and the full encoder-decoder stack." },
+    { "title": "Attention Is All You Need", "url": "https://arxiv.org/abs/1706.03762", "type": "paper", "note": "The original 2017 paper that introduced the transformer and the scaled dot-product attention formula." },
+    { "title": "Dive into Deep Learning: Attention Mechanisms and Transformers", "url": "https://d2l.ai/chapter_attention-mechanisms-and-transformers/index.html", "type": "book", "note": "A free textbook chapter with explanations and runnable code for attention, transformers and pretrained models." },
+    { "title": "Stanford CS224n: Natural Language Processing with Deep Learning", "url": "https://web.stanford.edu/class/cs224n/", "type": "course", "note": "University lectures and notes covering attention, transformers and modern language models in depth." },
+    { "title": "PyTorch MultiheadAttention documentation", "url": "https://pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html", "type": "docs", "note": "The official reference for the attention layer, showing input shapes, masks and how the heads are computed." },
+    { "title": "But what is a GPT? Visual intro to transformers by 3Blue1Brown", "url": "https://www.youtube.com/watch?v=wjZofJX0v4M", "type": "video", "note": "A visual animation that builds intuition for tokens, embeddings and attention step by step." }
+  ],
+  "prerequisites": ["neural-networks", "rnn-lstm"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Why did attention largely replace recurrence in sequence models?",
+      "choices": ["It needs no training data", "It connects every position directly and can be computed in parallel", "It uses fewer parameters than any RNN", "It removes the need for tokens"],
+      "answer": 1,
+      "explanation": "Attention lets each position look directly at every other position and does not need a step-by-step loop, so it handles long-range dependencies and trains much faster in parallel."
+    },
+    {
+      "id": "q2",
+      "question": "What is a token in a language transformer?",
+      "choices": ["A single pixel in an image", "A complete sentence", "A piece of text such as a word or word part", "A layer of the network"],
+      "answer": 2,
+      "explanation": "A token is a small unit of text produced by the tokenizer, such as a common word, part of a long word or a punctuation mark."
+    },
+    {
+      "id": "q3",
+      "question": "In self-attention, what does a query represent?",
+      "choices": ["The question a token asks about other tokens", "The final output of the transformer", "The loss value during training", "The position of the token in the vocabulary"],
+      "answer": 0,
+      "explanation": "The query is compared with every key to produce scores. It shows what a token is looking for in the other tokens."
+    },
+    {
+      "id": "q4",
+      "question": "In scaled dot-product attention, what do we divide the dot-product scores by?",
+      "choices": ["The number of tokens", "The number of heads", "The learning rate", "The square root of the key vector dimension"],
+      "answer": 3,
+      "explanation": "The formula divides by the square root of d_k, the length of the key vectors, before applying softmax."
+    },
+    {
+      "id": "q5",
+      "question": "Why do we divide attention scores by the square root of d_k?",
+      "choices": ["To make the weights negative", "To keep dot products from getting too large and making softmax too sharp", "To increase the number of parameters", "To make the sequence shorter"],
+      "answer": 1,
+      "explanation": "Longer vectors produce larger dot products. Scaling keeps the scores in a range where softmax gives useful weights and gradients stay healthy."
+    },
+    {
+      "id": "q6",
+      "question": "After softmax is applied to a row of attention scores, what is true about the weights?",
+      "choices": ["They are all equal to zero", "They can be any positive and negative numbers", "They are positive and add up to 1", "They add up to the number of tokens"],
+      "answer": 2,
+      "explanation": "Softmax turns raw scores into probabilities. Every weight is positive and the whole row sums to one, so the output is a weighted average."
+    },
+    {
+      "id": "q7",
+      "question": "What is the purpose of multi-head attention?",
+      "choices": ["To let the model learn several different attention patterns in parallel", "To make the model slower on purpose", "To replace positional encodings", "To store answers to quiz questions"],
+      "answer": 0,
+      "explanation": "Each head has its own query, key and value weights, so different heads can focus on different relationships, such as nearby words or pronoun references."
+    },
+    {
+      "id": "q8",
+      "question": "Why does a transformer need positional encodings?",
+      "choices": ["To reduce the number of parameters", "To make tokens shorter", "To convert text to images", "Because attention by itself ignores the order of tokens"],
+      "answer": 3,
+      "explanation": "Attention compares tokens based on their vectors and does not know where they sit. Positional encodings add order information to the embeddings."
+    },
+    {
+      "id": "q9",
+      "question": "What does a residual connection do?",
+      "choices": ["Deletes half of the layers", "Adds a layer's input back to its output so information and gradients flow easily", "Encrypts the embeddings", "Converts tokens into probabilities"],
+      "answer": 1,
+      "explanation": "A residual connection adds the input of a sub-layer to its output. This gives information and gradients a direct path through the network."
+    },
+    {
+      "id": "q10",
+      "question": "What is layer normalization used for?",
+      "choices": ["To shuffle the tokens", "To count the tokens", "To keep values in each layer at a stable scale", "To choose the next token randomly"],
+      "answer": 2,
+      "explanation": "Layer normalization rescales the numbers inside a layer so activations stay in a stable range, which makes deep transformer stacks easier to train."
+    },
+    {
+      "id": "q11",
+      "question": "What does a causal mask in a decoder do?",
+      "choices": ["Stops each position from seeing future tokens", "Removes punctuation from the input", "Doubles the attention scores", "Makes all tokens attend to the first token"],
+      "answer": 0,
+      "explanation": "A causal mask blocks attention to later positions. That way the model can be trained to predict the next token without seeing the answer first."
+    },
+    {
+      "id": "q12",
+      "question": "Which model type is a decoder-only transformer trained to predict the next token?",
+      "choices": ["A k-means model", "A feed-forward U-Net", "An encoder-only BERT style model", "A GPT style language model"],
+      "answer": 3,
+      "explanation": "GPT style models use a decoder stack with causal masking and are trained to predict the next token, which makes them useful for text generation."
+    }
+  ]
+}

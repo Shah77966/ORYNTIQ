@@ -1,0 +1,197 @@
+{
+  "slug": "llms",
+  "title": "Large Language Models (LLMs)",
+  "area": "llms",
+  "level": "beginner",
+  "minutes": 55,
+  "summary": "Learn what a language model is, how next-token prediction works, how tokens, sampling and context windows shape output, and how apps use LLMs through an API.",
+  "whyItMatters": [
+    "Large language models, or LLMs, are the technology behind modern chat assistants, writing tools and coding helpers. You type a request and get fluent text back in seconds. That feels like magic, but the core job is simple: predict the next token given the tokens before it. Every essay, answer and program is built from that one step repeated again and again. Knowing this helps you use these tools calmly, judge their answers and spot when they are guessing.",
+    "Understanding LLMs is also practical. When you know that a model samples from probabilities, you can see why temperature changes its style and why the same question can get different answers. When you know about a context window, you understand why a chat forgets something said long ago. When you know about hallucination and knowledge cutoffs, you stop treating the model as a search engine or a database. These ideas come up every day in real projects.",
+    "Finally, this lesson is the doorway to prompting, fine-tuning, retrieval and agents. Every later lesson assumes you know what a token is, what a parameter is and how an app talks to a model through an API. With these basics in place, the rest of the LLM track becomes much easier to follow."
+  ],
+  "simple": [
+    "A **language model** is a program that predicts what comes next in text. Give it 'The sky is' and it might answer 'blue'. Give it 'Once upon a' and it might answer 'time'. A **large language model** is a language model with many **parameters** trained on a huge amount of text. It learns by playing a simple game millions of times: hide the next token, guess it, see how wrong the guess was, and adjust. Do that at huge scale and the model starts to produce sentences that sound natural, answer questions and write code.",
+    "A model does not see words the way you do. A **tokenizer** splits text into **tokens**, which can be whole common words, parts of longer words or punctuation. 'unbelievable' might be split into 'un', 'believ' and 'able'. Each token has an ID number from a fixed list called the vocabulary. A model sees a sequence of IDs, not letters. The **context window** is the maximum number of tokens the model can read and remember at one time. Anything longer must be shortened, summarized or split up.",
+    "**Pretraining** is the long first stage. The model reads huge collections of text from books, websites, code and more, and practices next-token prediction on all of it. Each training step nudges the parameters a tiny amount so the correct next token gets a slightly higher score. The model is not storing a copy of the internet. It is learning patterns: grammar, common facts, styles of writing and chains of reasoning that appear in the data. After pretraining, the model knows a lot about language in general, but it is not yet a helpful assistant.",
+    "To generate text, the model gives every token in its vocabulary a raw score called a **logit**. **Softmax** turns those scores into probabilities that add up to one. Then the program picks a token. The simplest method is greedy selection: always take the highest-probability token. Another method is sampling, which picks randomly according to the probabilities. **Temperature** controls how bold the sampling is. A low temperature makes the top token much more likely; a high temperature spreads probability across more tokens. **Top-p** sampling keeps only the smallest set of top tokens whose probabilities add up to a chosen value, such as 0.9, and samples from that set. After picking a token, it is added to the text and the whole process repeats.",
+    "A freshly pretrained model is called a base model. It is good at continuing text, but if you ask it a question it may just write more questions. To make a chat assistant, companies do **instruction tuning**: they train the model on many examples of an instruction and a good response. They may also use human feedback to teach it to be helpful, honest and safe. The result is a chat or instruction model. It is still doing next-token prediction, but now the pattern it follows is 'help the user with this request'.",
+    "LLMs are strong at summarizing, rewriting, translating, brainstorming, explaining and writing code. They also have real limits. A **hallucination** is a confident answer that is wrong, often invented. A **knowledge cutoff** is the date when the training data ended, so the model may not know recent events. The model has no guarantee of true understanding, can make arithmetic or logic mistakes, and can repeat bias from its training data. Apps usually reach a model through an **API**. The app sends a list of messages to the provider's server and gets generated text back. The model does not remember earlier calls unless the app sends the earlier messages again."
+  ],
+  "deep": [
+    "### Next-token prediction under the hood\n\nDuring pretraining, a document becomes a long sequence of token IDs. At each position the model tries to predict the next token from the tokens before it. The model outputs one score per token in the vocabulary, a vector with tens of thousands of numbers. A softmax turns those scores into probabilities, and a loss function called cross-entropy measures how much probability the model gave to the true next token. Training then adjusts the weights to raise that probability.\n\nMany diverse examples are packed together in batches. From them the model picks up spelling patterns, grammar, facts, formats, common sense and styles of reasoning. There is no separate database of facts. Knowledge lives in the patterns of the weights, which is why a model can be fluent and still wrong about a detail. The model only sees the tokens inside its context window, so anything outside it cannot affect the prediction. That is also why writing a question as clear, self-contained text helps so much.",
+    "### Tokens, tokenizers and context windows\n\nMost tokenizers use an algorithm such as byte-pair encoding. It starts from characters and repeatedly merges the most common pairs into new tokens, building a vocabulary of tens of thousands of pieces. Common words become one token. Rare words and names become several tokens. Numbers and code often split in characteristic ways. Different models use different tokenizers, so the same sentence can use different token counts in different models.\n\nBecause the model sees tokens rather than letters, tasks like counting letters in a word can be surprisingly hard. It sees 'strawberry' as one or two chunks, not as nine letters. The context window is the total number of tokens the model can attend to in one call, including both input and generated output. A model with an 8,000 token window can take a prompt and answer whose combined length fits in 8,000 tokens. Long prompts cost more money and more time, and details in the middle of a long context are sometimes used less reliably than details near the start or end.",
+    "### Turning scores into text: sampling\n\nAt each generation step the model produces logits z for every token. With temperature T, softmax becomes `p_i = exp(z_i / T) / sum(exp(z_j / T))`. At T = 1 the distribution is the model's raw prediction. At a low temperature such as 0.2, the largest scores dominate and output is close to greedy and repeatable. At a high temperature such as 1.5, the distribution flattens and the model takes more risks, which can be creative or nonsense. Temperature 0 usually means greedy selection: always pick the highest score.\n\nTop-p sampling, also called nucleus sampling, sorts the tokens by probability and keeps the smallest group whose probabilities add up to p, then renormalizes and samples from that group. Top-k does something similar with a fixed count k. Both remove very unlikely tokens that could derail the sentence while keeping variety among the reasonable choices. Sampling explains why two calls with the same prompt can differ. It also explains why creative writing often uses a higher temperature than factual extraction.",
+    "### From base model to chat assistant\n\nA base model predicts whatever text is likely to follow. If you type 'What is the capital of France?' a base model might continue with more quiz questions, because that is what follows such a sentence in its training data. Instruction tuning fixes this mismatch. The model is trained with supervised fine-tuning on many instruction and response pairs, so it learns to continue a question with a helpful answer instead of more questions. Preference training with human ratings can then shape tone and safety further.\n\nChat models use special formatting called a chat template. Messages from the system, user and assistant are wrapped in markers that the model was trained to recognize. The system message sets behavior, such as 'You are a concise tutor'. The model itself has no special memory module: each API call is a fresh prediction over the message list you send. Providers may keep the conversation smooth in their product interface by resending history, but the underlying model always starts from the tokens in front of it.",
+    "### Strengths, limits and how apps use LLMs\n\nLLMs are excellent at transforming text: summarizing, rewriting, extracting, translating and drafting. They can explain ideas, generate code and brainstorm options. They are not reliable databases. Hallucinations happen because the model generates plausible text, not because it checks facts. Knowledge cutoffs mean recent events may be missing or outdated. Math and long multi-step planning can fail because the model is predicting tokens, not running a calculator or a planner, unless it is given tools or writes out intermediate steps.\n\nA typical app sends a request to an API with a model name, a list of messages and settings such as temperature and maximum output tokens. The server returns the generated text and a count of tokens used. Apps usually keep API keys on a server, never in a public web page, and they must protect private data they send. Because tokens cost money and requests can be slow, good apps shorten context, cache where possible and set clear limits. Later lessons show how to improve results with prompting, retrieval and fine-tuning."
+  ],
+  "workedExample": {
+    "title": "Turn raw scores into a next-token choice",
+    "scenario": "A tiny language model has just read the prompt 'The cat' and produced scores for four possible next tokens: mat, cat, sat and dog. The scores are 1.0, 2.0, 3.0 and 0.5. You will turn the scores into probabilities with softmax at two temperatures, compare the distributions and pick the greedy next token.",
+    "steps": [
+      "Store the four token scores in a small dictionary so each score has a label.",
+      "Write a softmax function that divides every score by the temperature, exponentiates, and normalizes so the probabilities add up to one.",
+      "Run it with temperature 1.0 and print the probabilities rounded to three decimals.",
+      "Run it again with temperature 0.5. Lower temperature should make the top token even more dominant.",
+      "Find the token with the highest score to see what greedy selection would choose."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\nlogits = {\"mat\": 1.0, \"cat\": 2.0, \"sat\": 3.0, \"dog\": 0.5}\n\ndef softmax(scores, temperature=1.0):\n    scaled = {token: score / temperature for token, score in scores.items()}\n    exps = {token: math.exp(value) for token, value in scaled.items()}\n    total = sum(exps.values())\n    return {token: value / total for token, value in exps.items()}\n\nfor temp in [1.0, 0.5]:\n    probs = softmax(logits, temp)\n    line = \", \".join(f\"{token}={p:.3f}\" for token, p in probs.items())\n    print(f\"temperature {temp}: {line}\")\n\nbest = max(logits, key=logits.get)\nprint(\"greedy pick:\", best)"
+    },
+    "result": "At temperature 1.0 the probabilities are mat 0.085, cat 0.232, sat 0.631 and dog 0.052. They add up to 1.000, as softmax guarantees. At temperature 0.5 the scores are doubled before exponentiation, so sat rises to 0.862 while the others shrink to 0.117, 0.016 and 0.006. Lower temperature means less randomness and more focus on the top choice. Greedy selection always picks the token with the highest raw score, which here is 'sat', so the prompt would continue as 'The cat sat'. In a real model there are tens of thousands of candidate tokens instead of four, and the scores come from the transformer's final layer. Sampling would sometimes choose 'mat' instead of 'sat', and that randomness is what makes generated text varied."
+  },
+  "exercise": {
+    "prompt": "A toy model gives these scores for the next token after the prompt 'Tomorrow will be': sunny 2.0, rainy 1.0, cloudy 0.0.\n\nPart 1: Compute the softmax probabilities at temperature 1.0 and print them rounded to three decimals.\nPart 2: Compute the probabilities at temperature 2.0 and print them too.\nPart 3: Describe in one sentence what changed, and say which token greedy selection would choose.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\nscores = {\"sunny\": 2.0, \"rainy\": 1.0, \"cloudy\": 0.0}\n\ndef softmax(values, temperature=1.0):\n    # TODO: divide by temperature, exponentiate, normalize\n    ...\n\nfor temp in [1.0, 2.0]:\n    probs = softmax(scores, temp)\n    print(temp, {k: round(v, 3) for k, v in probs.items()})\n\n# TODO: print the greedy token: max(scores, key=scores.get)"
+    },
+    "hints": [
+      "Divide each score by the temperature first, then apply `math.exp` to each result. Add the exponentiated values and divide each one by that total.",
+      "At temperature 1.0 the exponentiated values are about 7.389, 2.718 and 1.000, which adds up to about 11.107.",
+      "At temperature 2.0 the scaled scores become 1.0, 0.5 and 0.0, so the exponentiated values are about 2.718, 1.649 and 1.000.",
+      "Higher temperature flattens the probabilities, so the top token becomes less dominant and the others become more likely."
+    ],
+    "solution": "Part 1: At temperature 1.0 the exponentiated scores are 7.389, 2.718 and 1.000, with a total of 11.107. Dividing gives sunny 0.665, rainy 0.245 and cloudy 0.090.\n\nPart 2: At temperature 2.0 the scaled scores are 1.0, 0.5 and 0.0. The exponentiated values are 2.718, 1.649 and 1.000, with a total of 5.367. The probabilities are sunny 0.506, rainy 0.307 and cloudy 0.186.\n\nPart 3: Raising the temperature made the distribution flatter, so sunny became less dominant and the less likely tokens became more likely, which means more varied output. Greedy selection always picks the highest score, so it chooses sunny at either temperature.\n\nSolution code:\n\n```python\nimport math\n\nscores = {\"sunny\": 2.0, \"rainy\": 1.0, \"cloudy\": 0.0}\n\ndef softmax(values, temperature=1.0):\n    exps = {k: math.exp(v / temperature) for k, v in values.items()}\n    total = sum(exps.values())\n    return {k: v / total for k, v in exps.items()}\n\nfor temp in [1.0, 2.0]:\n    probs = softmax(scores, temp)\n    print(temp, {k: round(v, 3) for k, v in probs.items()})\nprint(max(scores, key=scores.get))\n```"
+  },
+  "mistakes": [
+    "Treating an LLM like a search engine or a database. It generates likely text from learned patterns, so it can state wrong facts with complete confidence.",
+    "Forgetting that the model only knows what fits in its context window. Details left out of the prompt, or dropped from a long chat, cannot influence the answer.",
+    "Assuming two calls with the same prompt must give identical text. Sampling and temperature introduce randomness unless you use greedy decoding or a fixed seed.",
+    "Raising temperature for tasks that need accuracy. Higher temperature adds variety but also mistakes; use low temperature for extraction, math and factual answers.",
+    "Expecting the model to remember earlier API calls. Each request starts fresh, so the app must send the conversation history again for follow-up questions.",
+    "Blindly trusting numbers, citations and code from a model. Check calculations, links and test results before using them in real work.",
+    "Putting API keys in client-side code. Keep keys on a server and treat prompts and responses as sensitive data when users share private information."
+  ],
+  "diagram": "flowchart TD\n  A[Prompt text] --> B[Tokenizer turns text into token IDs]\n  B --> C[Model predicts a score for every token]\n  C --> D[Softmax turns scores into probabilities]\n  D --> E{Temperature and top-p settings}\n  E --> F[Pick the next token]\n  F --> G[Add token to the text]\n  G --> H{Reached a stop condition?}\n  H -->|No| C\n  H -->|Yes| I[Return the generated text]",
+  "diagramCaption": "An LLM generates text in a loop: tokenize the input, score every possible next token, turn scores into probabilities, sample one token and repeat.",
+  "visualSteps": [
+    {
+      "title": "From text to token IDs",
+      "description": "The tokenizer breaks the prompt into pieces called tokens and replaces each piece with its ID number from the vocabulary.",
+      "diagram": "flowchart LR\n  A[Prompt: The cat sat] --> B[Tokenizer]\n  B --> C[Tokens: The cat sat]\n  C --> D[Token IDs: 464 3797 3332]\n  D --> E[Model input]"
+    },
+    {
+      "title": "Scores become probabilities",
+      "description": "The model outputs a score for every token in its vocabulary. Softmax makes them positive and makes them add up to one, so they work as probabilities.",
+      "diagram": "flowchart LR\n  A[Model output scores] --> B[Softmax with temperature]\n  B --> C[Probabilities that sum to 1]\n  C --> D[Top-p keeps the likely tokens]\n  D --> E[Sample or pick the top token]"
+    },
+    {
+      "title": "One token at a time",
+      "description": "After a token is chosen it is added to the text, and the whole model runs again. The loop stops when a length limit or an end token is reached.",
+      "diagram": "flowchart TD\n  A[Text so far] --> B[Predict next token]\n  B --> C[Append token]\n  C --> D{Stop token or limit?}\n  D -->|No| A\n  D -->|Yes| E[Final text returned]"
+    }
+  ],
+  "glossary": [
+    { "term": "Large language model", "definition": "A large neural network, usually a transformer, trained on huge amounts of text to predict the next token and generate language." },
+    { "term": "Next-token prediction", "definition": "The training and generation task of guessing the token that comes after the tokens seen so far." },
+    { "term": "Token", "definition": "A small piece of text, such as a common word, part of a word or punctuation, represented by an ID number." },
+    { "term": "Tokenizer", "definition": "The program that splits text into tokens and turns each token into its vocabulary ID." },
+    { "term": "Pretraining", "definition": "The first, large training stage where a model learns general language patterns by predicting tokens on massive text collections." },
+    { "term": "Parameter", "definition": "One of the numbers inside a neural network that training adjusts to make better predictions." },
+    { "term": "Context window", "definition": "The maximum number of tokens a model can take into account in one call, including both the prompt and the generated output." },
+    { "term": "Softmax", "definition": "A function that turns raw scores, called logits, into positive probabilities that add up to one." },
+    { "term": "Temperature", "definition": "A setting that divides the model scores before softmax. Low values make output focused and repeatable, high values make it more varied." },
+    { "term": "Top-p sampling", "definition": "Sampling only from the smallest set of most likely tokens whose probabilities add up to p, which trims away unlikely choices." },
+    { "term": "Instruction tuning", "definition": "Extra training on instruction and response examples that turns a base language model into a helpful assistant that follows requests." },
+    { "term": "Hallucination", "definition": "A confident answer from a model that sounds plausible but is wrong or completely invented." },
+    { "term": "Knowledge cutoff", "definition": "The date when a model's training data ended, so events after that date may be missing or out of date." },
+    { "term": "API", "definition": "A way for one program to call another over the network. Apps send messages to an LLM API and receive generated text back." }
+  ],
+  "resources": [
+    { "title": "Hugging Face LLM Course: Introduction", "url": "https://huggingface.co/learn/llm-course/chapter1/1", "type": "course", "note": "A friendly free course that explains language models, transformers and how to use them in practice." },
+    { "title": "The Illustrated GPT-2", "url": "https://jalammar.github.io/illustrated-gpt2/", "type": "article", "note": "A visual walkthrough of how a decoder-only language model turns tokens into next-token probabilities." },
+    { "title": "Language Models are Few-Shot Learners", "url": "https://arxiv.org/abs/2005.14165", "type": "paper", "note": "The GPT-3 paper that showed how language models scale and learn tasks from a few examples in the prompt." },
+    { "title": "Intro to Large Language Models by Andrej Karpathy", "url": "https://www.youtube.com/watch?v=zjkBMFhNj_g", "type": "video", "note": "A one-hour talk that explains pretraining, instruction tuning, sampling and model limits in plain language." },
+    { "title": "OpenAI API: Text generation guide", "url": "https://platform.openai.com/docs/guides/text-generation", "type": "docs", "note": "Official documentation showing how an app sends messages to an LLM API and controls the output." },
+    { "title": "Speech and Language Processing", "url": "https://web.stanford.edu/~jurafsky/slp3/", "type": "book", "note": "A free textbook whose chapters on neural language models and generation cover the theory behind this lesson." }
+  ],
+  "prerequisites": ["transformers"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What does a language model predict during pretraining?",
+      "choices": ["The sentiment of a review", "The next token given the tokens before it", "The topic of an article", "The translation into another language"],
+      "answer": 1,
+      "explanation": "Pretraining is next-token prediction. The model sees a piece of text and learns to give high probability to the token that actually comes next."
+    },
+    {
+      "id": "q2",
+      "question": "What is a tokenizer?",
+      "choices": ["A tool for storing model weights", "A type of GPU used for training", "A program that splits text into tokens", "A database of user prompts"],
+      "answer": 2,
+      "explanation": "The tokenizer breaks text into tokens and maps each token to an ID number from the vocabulary before the model processes it."
+    },
+    {
+      "id": "q3",
+      "question": "What does the context window of an LLM measure?",
+      "choices": ["The number of layers in the model", "The number of languages it speaks", "The size of the training dataset", "How many tokens the model can take into account at once"],
+      "answer": 3,
+      "explanation": "The context window is the maximum number of tokens the model can attend to in one call, including the prompt and the output."
+    },
+    {
+      "id": "q4",
+      "question": "What does softmax do to the model's raw scores?",
+      "choices": ["Turns them into positive probabilities that add up to 1", "Chooses the highest score every time", "Deletes unlikely tokens from the vocabulary", "Converts tokens into images"],
+      "answer": 0,
+      "explanation": "Softmax exponentiates the scores and divides by their total, producing positive numbers that sum to one so they can be used as probabilities."
+    },
+    {
+      "id": "q5",
+      "question": "What happens when you raise the temperature for text generation?",
+      "choices": ["The output becomes fully deterministic", "The model uses fewer tokens", "The probability distribution becomes flatter and output more varied", "The context window gets bigger"],
+      "answer": 2,
+      "explanation": "Dividing scores by a larger temperature makes the distribution flatter. Lower-probability tokens get more chance, so the output is more varied and less predictable."
+    },
+    {
+      "id": "q6",
+      "question": "What is top-p sampling?",
+      "choices": ["Keeping all tokens above a fixed score", "Sampling only from the smallest set of most likely tokens whose probabilities add up to p", "Always choosing the single most likely token", "Sorting the vocabulary alphabetically"],
+      "answer": 1,
+      "explanation": "Top-p, or nucleus sampling, keeps the smallest group of top tokens whose probabilities reach p, renormalizes them and samples from that group."
+    },
+    {
+      "id": "q7",
+      "question": "What is the main difference between a base model and an instruction-tuned chat model?",
+      "choices": ["A base model has no parameters", "A chat model can only answer multiple choice questions", "A chat model cannot generate text", "A chat model has been trained with examples to follow instructions and hold conversations"],
+      "answer": 3,
+      "explanation": "A base model only continues text. Instruction tuning adds training on instruction and response examples so the model behaves like a helpful assistant."
+    },
+    {
+      "id": "q8",
+      "question": "Why can an LLM produce a confident but wrong answer, called a hallucination?",
+      "choices": ["It generates likely text from learned patterns rather than looking up verified facts", "Its context window is too large", "It refuses to use softmax", "It only reads the last token"],
+      "answer": 0,
+      "explanation": "The model predicts plausible tokens. It has no built-in fact check, so a fluent answer can still be false."
+    },
+    {
+      "id": "q9",
+      "question": "What is a knowledge cutoff?",
+      "choices": ["The maximum length of a prompt", "The point in time when the model stopped seeing new training data", "The time it takes to answer a question", "The number of tokens per second"],
+      "answer": 1,
+      "explanation": "A model can only know what appeared in its training data. Events after the cutoff date may be missing or poorly known."
+    },
+    {
+      "id": "q10",
+      "question": "What happens to an LLM when it is called twice through an API with separate requests?",
+      "choices": ["It always remembers the earlier conversation", "It updates its own weights", "It starts from the messages you send in that request unless earlier messages are included", "It shares hidden memory across all users"],
+      "answer": 2,
+      "explanation": "Each API call is an independent prediction over the messages sent with it. To continue a conversation, the app must send the earlier messages again."
+    },
+    {
+      "id": "q11",
+      "question": "How does a typical LLM app use the model?",
+      "choices": ["It retrains the model on every request", "It downloads the whole training set", "It writes a new transformer from scratch", "It sends messages to an API and receives generated text back"],
+      "answer": 3,
+      "explanation": "Most apps call a hosted model through an API. They send a prompt and settings, then receive the generated text and token counts."
+    },
+    {
+      "id": "q12",
+      "question": "Which is a good reason to include previous messages in a new API request?",
+      "choices": ["Because the model has no memory of earlier calls unless they are sent again", "Because the model deletes its weights after each call", "Because APIs cannot accept single messages", "Because it makes softmax unnecessary"],
+      "answer": 0,
+      "explanation": "The model only sees the tokens in the current request. Sending the conversation history lets follow-up questions refer to earlier context."
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "slug": "agent-harness",
+  "title": "Agent Harnesses",
+  "area": "agents-tools",
+  "level": "advanced",
+  "minutes": 60,
+  "summary": "Go deeper into the engineering scaffold around an agent: context assembly, tool orchestration, sandboxing, approvals, logs, traces, replay, budgets, evals and the trade-offs of building a real agent harness.",
+  "whyItMatters": [
+    "Two teams use the same language model and get very different results. One ships an assistant that reliably fixes bugs and explains every step; the other gets stuck in loops, loses the goal and takes risky actions. The difference is rarely the model alone. It is the **harness**: everything the engineering team builds around the model to control what it sees, what it can do, how it recovers from errors and how its work is checked. The model is the engine; the harness is the rest of the car.",
+    "Most practical failures live in the harness. A tool description that confuses the model, a context window stuffed with old logs, an error swallowed silently, a missing step limit or a dangerous action without approval are harness problems, not model problems. Learning to build a harness means learning to control context, tools, permissions, budgets and observability. Those skills transfer across every model and provider, and they are what turns a clever demo into a dependable tool.",
+    "There is also a trade-off to respect. Every extra layer, retry, summarizer or approval step adds code to maintain and may add latency and cost. Good harness engineering adds complexity only when measurement shows it helps and keeps the simplest version that meets the safety and quality bar. This lesson gives you the parts of a harness, how they fit together, and a small skeleton you can extend."
+  ],
+  "simple": [
+    "An **agent harness** is all the code around a model that makes an agent work as a system. Its parts usually include a **system prompt** (the standing instructions) and a **context builder**, a **tool registry** that describes available functions, a **loop controller** that decides when to stop, some **state and memory**, a **sandbox** for risky code, a **permissions and approvals** layer, **logging and telemetry**, retry logic, **budgets** for steps and cost, and an **evaluation** suite. The model only proposes actions. The harness decides what the model sees, what it may do and what gets recorded.",
+    "Why does the harness matter as much as the model? Because almost everything that makes an agent dependable happens outside the model's weights. The same model can fail badly if its tools are vague, if old tool output floods its context, if errors are hidden or if it has no idea how many steps it has left. Give it clear tools, compact context, useful error messages, limits and checkpoints and it performs far better. Model upgrades help, but they cannot replace careful engineering around the loop.",
+    "**Context engineering** is the craft of deciding what fills the context window. The harness assembles instructions, the task, tool schemas, recent messages, tool results, retrieved documents and memory files into a **token budget**, a cap on how much text goes into the model. When history grows too long, **compaction** summarizes or drops older turns while keeping the goal, constraints and important facts. Memory files hold project notes or user preferences outside the conversation and are loaded when useful. Put critical instructions where the model attends well, keep the stable part of the prompt consistent, and never treat context as free storage. Everything in the window competes for attention.",
+    "**Tool orchestration** means running tool calls safely and predictably. A tool registry stores each tool's function, schema, required arguments, risk level and timeout. The harness validates arguments, runs the function, truncates oversized output and converts errors into short, actionable messages the model can learn from. Retries are allowed only for safe or **idempotent** operations, meaning ones that are safe to repeat without duplicating effects, on temporary failures, with a limit and backoff. A loop detector catches repeated identical calls. When several independent calls arrive together, the harness can run them in parallel and collect each result separately.",
+    "**Sandboxing, permissions and approvals** limit the blast radius. A sandbox runs untrusted code or risky commands with restricted files, network, memory and time, often inside a container or a restricted user account. **Least privilege** means each tool gets only the access it needs. Tools are grouped by risk: read-only tools may run freely, while tools that write, delete, send or spend require confirmation through an **approval gate** that shows the user exactly what will happen. Secrets live in a secret store or environment, never in the model's context. **Prompt injection**, hidden instructions inside untrusted text that try to steer the model, means the permission layer in code, not the model's good manners, is the real security boundary.",
+    "**Observability and evaluation** close the loop. The harness records each model call, its inputs and outputs, every tool call, token counts, cost, latency and decisions so failures can be traced and **replayed**. An **eval** suite runs real tasks against the system and measures success rate, steps, cost, latency and unsafe actions, with a sample reviewed by people. Tests with a fake model check the harness logic itself, such as validation, budget enforcement and approval gates. Start simple: one loop, a few tools, a step budget, logging and ten to twenty test tasks. Add compaction, approvals, sandboxes and retries only when the evals show they are needed."
+  ],
+  "deep": [
+    "### Anatomy of a harness\n\nA harness is a set of small components with clear jobs. The **configuration** holds model choice, budgets, tool list, prompt versions and feature flags. The **context builder** turns the task, state and memory into the messages sent to the model. The **model adapter** handles provider differences, retries, token counting and response parsing, so the rest of the system does not care which API is used. The **loop controller** runs the observe, plan, act cycle and enforces stop conditions. The **tool registry** maps names to functions, schemas, permission rules and risk metadata. The **execution environment** is where tools run, often a sandbox or restricted account. The **policy layer** performs validation, permission checks and human approvals. The **telemetry** layer records events, traces and costs.\n\nThe value of this split is testability. You can unit test argument validation, budget enforcement, loop detection and compaction without calling a real model at all. You can swap providers in one adapter. You can change a tool's risk level in one place. Many teams use an existing library for pieces such as tracing or container isolation, but the assembled controller still belongs to the application, because only you know what safety rules and budgets your task needs.",
+    "### Context engineering\n\nThe context window is a fixed budget shared by the system prompt, tool schemas, task description, conversation history, tool results, retrieved text and memory. A practical harness budgets tokens per section and enforces limits. Tool outputs are usually the worst offender: a raw log or HTML page can consume most of the window and bury the actual goal. Truncate outputs with a clear marker, summarize long reads, keep ids and paths exact, and fetch full details only when needed. Order matters too, because models attend better to the beginning and end, so keep the goal and rules near the edges and avoid putting critical facts in the middle of a huge transcript.\n\nCompaction is the standard solution when history grows. Keep recent turns verbatim, summarize older ones into a short structured note with goals, decisions, file paths, open questions and errors, then replace the old messages with that summary. Memory files work in a similar spirit: a notes file or project instructions file that the harness loads at the start of a task and the agent can update. Memory writes need validation and scoping, because stale or poisoned notes persist and influence future runs. Keeping the stable prompt prefix unchanged also helps provider-side prompt caching, which reduces cost and latency. Context is also an attack surface. Text from a web page or document can carry instructions, so mark data clearly, tell the model not to follow instructions inside it and rely on permissions for the real defense.",
+    "### Tool orchestration and failure handling\n\nTools in a harness are more than functions. Each registry entry describes the schema, a plain-language description, required arguments, whether it is read-only or destructive, a timeout, an idempotency policy and the permissions it needs. When a tool call arrives, the harness checks the tool exists, validates arguments against the schema, checks permission and approval rules, runs the call with a timeout, records the outcome and returns a bounded result to the model. Validation and permission failures return structured errors, not exceptions, so the loop keeps control.\n\nFailure handling should distinguish temporary errors from permanent ones. Network timeouts and rate limits may be retried with exponential backoff and randomness, but only when repeating the action is safe or when it carries an idempotency key. A validation error is not worth retrying unchanged; the error message goes back to the model so it can fix its request. A fatal permission error ends the attempt and tells the user. The harness also detects loops by tracking recent tool calls, stops after repeated identical failures and truncates huge outputs before they reach the model. When several independent tool calls appear in one turn, run them concurrently with separate timeouts and preserve the mapping between each call id and its result. Step budgets, token budgets and money budgets are enforced in the controller, not requested politely in the prompt.",
+    "### Sandboxing, permissions and human approvals\n\nA sandbox is an environment that limits what executing code can do. For coding agents this might be a container or a restricted user with a writable workspace, read-only mounts for the rest of the system, a short list of allowed network destinations, and limits on CPU, memory and run time. For smaller tasks, an isolated temporary directory and an allowlist of commands may be enough. A sandbox is not a magic shield, but it turns a bad command or a malicious package from a disaster into a contained failure. The agent's riskiest tools should run inside it, and the rest of the harness should run outside it.\n\nPermissions and approvals sit in front of tools. A useful pattern is risk tiers. Read-only tools such as searching or reading files can run automatically. Reversible writes inside the workspace might run automatically with logging. Destructive actions, money movements, messages to other people, network calls to new hosts and anything outside the allowed scope require an explicit **approval gate**. The approval request should show the exact command, file diff or arguments and explain the consequence in plain language, then wait with a timeout and record the decision. The model must never be able to approve its own action. Secrets belong in a secret manager or environment variables that tools read directly; they should not appear in prompts, logs or tool results. Because untrusted text can try to manipulate the model, the rule is simple: the model proposes, the harness authorizes, the sandbox executes.",
+    "### Observability, tracing, replay and evals\n\nIf you cannot see what happened, you cannot fix it. A harness should emit structured events for every step: model calls with prompt version, token counts and latency; tool calls with redacted arguments, results and errors; approvals and denials; compaction events; budget changes; and the final outcome. A **trace** groups these events under one task id so a single run reads like a timeline. Standards such as OpenTelemetry's generative AI conventions help integrate with existing monitoring tools. Redact secrets and personal data before logging, and set retention rules.\n\nReplay turns a recorded trace into a debugging tool. With the saved inputs and mocked tool results, you can re-run the loop with a changed prompt or controller and see exactly where behavior differs, without waiting for a live environment. Testing has layers: fast unit tests with a fake model for controller logic, recorded scenario tests for model decisions, and end-to-end task suites for real outcomes. Track success rate, average steps, token use, cost, latency, approval rates and unsafe attempts. Add regression tasks for every bug you fix. Evaluation is the feedback loop that tells you whether a harness change actually helped.",
+    "### Real examples and trade-offs\n\nCoding agents are the clearest example of a harness. A SWE-agent style system gives the model a small **agent-computer interface**: commands to search and view files, a precise edit tool and a way to run tests, with concise observations and context management so long output does not drown the loop. The harness watches step budgets, handles truncated outputs and reports test results back to the model. Commercial coding assistants add permission prompts, workspace trust settings, command approval, sandbox options, memory or rules files and plan modes. Research assistants use a harness that plans searches, stores notes in files, limits which pages can be fetched and returns citations. Support agents put APIs behind narrow tools, check policies in a retrieval step and escalate to a person when confidence is low.\n\nThe trade-offs are real. More harness features mean more code, more failure modes and higher latency and cost. Aggressive compaction can lose a detail the task needed later. Retries can duplicate side effects if idempotency is missing. More tools can confuse the model and widen the attack surface. A sensible path is to start with the simplest harness: a bounded loop, two or three well-described tools, structured logs, clear errors and a small eval suite. Then add compaction, approval gates, sandboxing, caching and retries one at a time, measuring each change on the eval set. The best harness is the least complex one that reliably does the job safely."
+  ],
+  "workedExample": {
+    "title": "A minimal pure-Python harness skeleton",
+    "scenario": "You want the smallest harness that still shows the main parts: a system prompt, a context builder with a memory string, a tool registry with validation, a mock model that returns one tool call and then a final answer, structured logs, a step budget and a dispatch function that never throws. The mock model stands in for a real provider so the script runs without any API key.",
+    "steps": [
+      "Write a system prompt and a build_context function that joins the instructions, memory, task and recent history into one string.",
+      "Define the save_note tool and register it with a description and required argument list, plus a dispatch function that validates and logs each attempt.",
+      "Write a mock model that asks to save a note on its first turn and returns a final answer after it sees a tool message.",
+      "Run a bounded loop that builds context, calls the model, logs the decision, dispatches tool calls and returns the final answer or a budget message.",
+      "Print the note store and the event log to inspect exactly what the harness did."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import json\n\nSYSTEM_PROMPT = \"You are a careful assistant. Use tools when needed and answer briefly.\"\nNOTES = {}\nLOGS = []\n\ndef build_context(task, memory, history):\n    parts = [SYSTEM_PROMPT, \"Memory:\\n\" + memory, \"Task: \" + task]\n    for item in history:\n        parts.append(item[\"role\"] + \": \" + item[\"content\"])\n    return \"\\n\".join(parts)\n\ndef save_note(title, body):\n    if not isinstance(title, str) or not title.strip():\n        raise ValueError(\"title is required\")\n    if not isinstance(body, str):\n        raise ValueError(\"body must be text\")\n    NOTES[title] = body\n    return {\"saved\": title, \"chars\": len(body)}\n\nTOOLS = {\n    \"save_note\": {\n        \"fn\": save_note,\n        \"description\": \"Save a short note under a title.\",\n        \"required\": [\"title\", \"body\"],\n    }\n}\n\ndef dispatch(name, args):\n    entry = TOOLS.get(name)\n    if entry is None:\n        LOGS.append({\"type\": \"tool\", \"name\": name, \"ok\": False, \"error\": \"unknown\"})\n        return {\"ok\": False, \"error\": \"unknown tool: \" + str(name)}\n    missing = [key for key in entry[\"required\"] if key not in args]\n    if missing:\n        LOGS.append({\"type\": \"tool\", \"name\": name, \"ok\": False, \"error\": \"missing\"})\n        return {\"ok\": False, \"error\": \"missing arguments: \" + \", \".join(missing)}\n    try:\n        result = entry[\"fn\"](**args)\n    except Exception as exc:\n        LOGS.append({\"type\": \"tool\", \"name\": name, \"ok\": False, \"error\": str(exc)})\n        return {\"ok\": False, \"error\": str(exc)}\n    LOGS.append({\"type\": \"tool\", \"name\": name, \"ok\": True})\n    return {\"ok\": True, \"result\": result}\n\ndef mock_model(context, history):\n    if not any(item[\"role\"] == \"tool\" for item in history):\n        return {\"tool\": \"save_note\", \"args\": {\"title\": \"groceries\", \"body\": \"milk and eggs\"}}\n    return {\"finish\": \"I saved a note titled groceries.\"}\n\ndef run_harness(task, memory=\"\", max_steps=4):\n    history = []\n    LOGS.append({\"type\": \"start\", \"task\": task, \"steps\": max_steps})\n    for step in range(1, max_steps + 1):\n        context = build_context(task, memory, history)\n        decision = mock_model(context, history)\n        LOGS.append({\"type\": \"model\", \"step\": step, \"decision\": decision})\n        if \"finish\" in decision:\n            LOGS.append({\"type\": \"finish\", \"answer\": decision[\"finish\"]})\n            return decision[\"finish\"]\n        outcome = dispatch(decision[\"tool\"], decision[\"args\"])\n        history.append({\"role\": \"tool\", \"content\": json.dumps(outcome)})\n    LOGS.append({\"type\": \"budget_exhausted\"})\n    return \"Stopped: step budget reached.\"\n\nprint(run_harness(\"Remember my grocery list.\"))\nprint(json.dumps(NOTES))\nfor entry in LOGS:\n    print(entry)\n"
+    },
+    "result": "The first printed line is the final answer, 'I saved a note titled groceries.' The second is the note store, {\"groceries\": \"milk and eggs\"}, which proves the tool actually ran. The log then shows a start event, a model event for step 1 with the save_note decision, a successful tool event, a model event for step 2 with the finish decision and a finish event. That log is your first trace: it answers who proposed what, what ran and how the run ended. The context builder is deliberately simple, but a real model would read its output and use the memory and task text. To grow this into a real harness, you would add a model adapter, schema validation, permission and approval checks, output truncation, context compaction, retries and an eval suite, one measured step at a time."
+  },
+  "exercise": {
+    "prompt": "A teammate extended a notes harness with a destructive delete_note tool and needs three hardening changes. Part 1: in run_tool, reject unknown tools and missing required arguments, and require approval through approve() before any tool marked destructive runs. If approve() returns False, return an error result and do not run the tool. Part 2: append a log entry to EVENT_LOG for every attempt, including unknown, invalid, denied, failed and successful calls. Part 3: write compact_history(history, limit_chars=200) that keeps the newest messages within the character limit and replaces older ones with one placeholder message, including how many messages were dropped. Run the denial path once and confirm the note still exists.",
+    "starterCode": {
+      "language": "python",
+      "content": "NOTES = {\"groceries\": \"milk and eggs\"}\nEVENT_LOG = []\n\ndef save_note(title, body):\n    NOTES[title] = body\n    return {\"saved\": title}\n\ndef delete_note(title):\n    return {\"deleted\": NOTES.pop(title, None)}\n\nTOOLS = {\n    \"save_note\": {\"fn\": save_note, \"destructive\": False, \"required\": [\"title\", \"body\"]},\n    \"delete_note\": {\"fn\": delete_note, \"destructive\": True, \"required\": [\"title\"]},\n}\n\ndef approve(description):\n    # A real harness would show this to a human in the UI.\n    return False\n\ndef run_tool(name, args):\n    # TODO: check tool exists and required args are present\n    # TODO: if destructive and approve() is False, deny without running\n    # TODO: run inside try, log every attempt, return ok or error dict\n    ...\n\ndef compact_history(history, limit_chars=200):\n    # TODO: keep newest messages within limit_chars, replace older ones with a summary message\n    ...\n\nprint(run_tool(\"delete_note\", {\"title\": \"groceries\"}))\nprint(NOTES)\nprint(EVENT_LOG)\n"
+    },
+    "hints": [
+      "Look up the tool entry with TOOLS.get(name) first and return early with an error if it is None or if any required key is missing from args.",
+      "Put the approval check after validation but before calling entry['fn']. If approval is denied, log a denied status and return an error without touching NOTES.",
+      "For compaction, walk history from newest to oldest, keep messages while their combined character length fits the limit, then prepend a single summary message with the dropped count."
+    ],
+    "solution": "Part 1: run_tool first checks that the name is in TOOLS, then checks every required argument is present. Only after those pass does it test entry['destructive'] and call approve with a readable description. When approve returns False the tool is skipped, an error object is returned and NOTES is unchanged. When approve returns True, the tool runs inside a try block and exceptions become error results. Part 2: each path appends a small dictionary to EVENT_LOG with the tool name and a status such as unknown, invalid, denied, error or ok, which gives you an audit trail. Part 3: compact_history counts characters from the newest message backward, keeps the newest ones that fit and replaces everything older with one summary note. Keep the task and system prompt outside the history list so compaction never removes them.\n\n```python\nNOTES = {\"groceries\": \"milk and eggs\"}\nEVENT_LOG = []\n\ndef save_note(title, body):\n    NOTES[title] = body\n    return {\"saved\": title}\n\ndef delete_note(title):\n    return {\"deleted\": NOTES.pop(title, None)}\n\nTOOLS = {\n    \"save_note\": {\"fn\": save_note, \"destructive\": False, \"required\": [\"title\", \"body\"]},\n    \"delete_note\": {\"fn\": delete_note, \"destructive\": True, \"required\": [\"title\"]},\n}\n\ndef approve(description):\n    return False\n\ndef run_tool(name, args):\n    entry = TOOLS.get(name)\n    if entry is None:\n        EVENT_LOG.append({\"tool\": name, \"status\": \"unknown\"})\n        return {\"ok\": False, \"error\": \"unknown tool: \" + str(name)}\n    missing = [key for key in entry[\"required\"] if key not in args]\n    if missing:\n        EVENT_LOG.append({\"tool\": name, \"status\": \"invalid\", \"missing\": missing})\n        return {\"ok\": False, \"error\": \"missing arguments: \" + \", \".join(missing)}\n    if entry[\"destructive\"] and not approve(name + \" \" + str(args)):\n        EVENT_LOG.append({\"tool\": name, \"status\": \"denied\"})\n        return {\"ok\": False, \"error\": \"denied by user\"}\n    try:\n        result = entry[\"fn\"](**args)\n    except Exception as exc:\n        EVENT_LOG.append({\"tool\": name, \"status\": \"error\", \"error\": str(exc)})\n        return {\"ok\": False, \"error\": str(exc)}\n    EVENT_LOG.append({\"tool\": name, \"status\": \"ok\"})\n    return {\"ok\": True, \"result\": result}\n\ndef compact_history(history, limit_chars=200):\n    total = sum(len(str(m.get(\"content\", \"\"))) for m in history)\n    if total <= limit_chars:\n        return list(history)\n    kept = []\n    used = 0\n    for message in reversed(history):\n        size = len(str(message.get(\"content\", \"\")))\n        if kept and used + size > limit_chars:\n            break\n        kept.append(message)\n        used += size\n    kept.reverse()\n    dropped = len(history) - len(kept)\n    summary = {\"role\": \"summary\", \"content\": f\"{dropped} earlier messages summarized\"}\n    return [summary] + kept\n\nprint(run_tool(\"delete_note\", {\"title\": \"groceries\"}))\n# {'ok': False, 'error': 'denied by user'}\nprint(NOTES)\n# {'groceries': 'milk and eggs'}\nprint(EVENT_LOG)\n# [{'tool': 'delete_note', 'status': 'denied'}]\n```\n\nWith approve returning True, the same call would delete the note and log status ok. In production, compaction would use token counts instead of characters and would preserve ids, paths and decisions in the summary."
+  },
+  "mistakes": [
+    "Letting the model decide permissions or approve its own actions. Authorization, validation and approval gates must live in harness code outside the model.",
+    "Dumping full tool outputs into the context without truncation or summarization, which wastes tokens and buries the goal.",
+    "Adding retries to every failure, including validation errors and non-idempotent actions, which repeats bad requests or duplicates side effects.",
+    "Building a large multi-agent or heavily layered harness before a simple loop works, making bugs hard to find and costs hard to control.",
+    "Skipping structured logs and step budgets, so failures cannot be traced and runaway loops burn money quietly.",
+    "Treating a sandbox as the only safety layer. Permissions, approvals, least privilege and logging all work together.",
+    "Storing secrets in prompts, tool results or logs where the model or an attacker can read them instead of a secret store."
+  ],
+  "diagram": "flowchart TD\n  T[Task] --> C[Context builder: instructions, memory, history, retrieval]\n  C --> M[Model adapter]\n  M --> L{Loop controller}\n  L -->|tool call| V[Validate arguments]\n  V --> P[Permission and approval check]\n  P --> S[Sandboxed tool execution]\n  S --> R[Truncate and format result]\n  R --> C\n  L -->|final answer| O[Return answer to user]\n  M --> G[Telemetry: logs, traces, cost]\n  V --> G\n  P --> G\n  S --> G\n  L --> G\n  E[Eval suite and replay] --> L",
+  "diagramCaption": "A harness surrounds the model with context assembly, a bounded loop, validated and permission-checked tools, a sandbox, result formatting and telemetry, with evals and replay guiding improvements.",
+  "visualSteps": [
+    {
+      "title": "The scaffold around the model",
+      "description": "The model sits at the center of a harness. A context builder feeds it, a loop controller bounds it, a tool registry and sandbox limit what it can do, and telemetry records everything.",
+      "diagram": "flowchart TD\n  A[Agent harness] --> B[Context builder]\n  A --> C[Loop controller]\n  A --> D[Tool registry]\n  A --> E[Sandbox and permissions]\n  A --> F[Memory and state]\n  A --> G[Telemetry and traces]\n  A --> H[Budgets]\n  B --> I[Model adapter]\n  D --> I\n  C --> I\n  I --> J[Tool calls and final answers]"
+    },
+    {
+      "title": "Context assembly and compaction",
+      "description": "The harness packs instructions, task, memory, recent history and tool results into a token budget. When history grows, old turns are summarized so the goal and key facts stay in view.",
+      "diagram": "flowchart LR\n  A[System instructions] --> E[Context budget]\n  B[Task and memory] --> E\n  C[Recent messages] --> E\n  D[Tool results and retrieval] --> E\n  E --> F{Over token limit?}\n  F -->|No| G[Send context to model]\n  F -->|Yes| H[Compact older history into summary]\n  H --> G"
+    },
+    {
+      "title": "A safe tool call pipeline",
+      "description": "Every tool call passes through validation, permission checks and an approval gate for destructive actions before it reaches the sandbox. Every stage writes to the trace, including denials.",
+      "diagram": "flowchart TD\n  A[Model proposes tool call] --> B{Schema valid?}\n  B -->|No| R[Return validation error]\n  B -->|Yes| C{Permission allowed?}\n  C -->|No| R\n  C -->|Yes| D{Destructive action?}\n  D -->|Yes| E{User approves?}\n  E -->|No| R\n  E -->|Yes| F[Execute in sandbox with timeout]\n  D -->|No| F\n  F --> G[Truncate and format result]\n  G --> H[Log event and return to model]\n  R --> H"
+    }
+  ],
+  "glossary": [
+    { "term": "Agent harness", "definition": "All the code around a model that makes an agent work: prompts, context assembly, tools, loop control, memory, sandbox, permissions, logs, budgets and evals." },
+    { "term": "System prompt", "definition": "The standing instructions given to the model at the start of every request, such as role, rules and output style." },
+    { "term": "Context engineering", "definition": "Deciding what information fills the context window, in what order, and how to keep it within the token budget." },
+    { "term": "Compaction", "definition": "Summarizing or trimming older conversation turns so important facts and the goal still fit in the context window." },
+    { "term": "Tool registry", "definition": "A table of available tools with their functions, schemas, required arguments, risk levels, timeouts and permissions." },
+    { "term": "Loop controller", "definition": "The harness component that runs observe, plan and act steps and enforces stopping conditions and budgets." },
+    { "term": "Prompt injection", "definition": "Hidden instructions inside untrusted text, such as a web page or tool result, that try to make the model or agent take unwanted actions." },
+    { "term": "Sandbox", "definition": "A restricted environment where risky tools or code run with limited files, network, memory and time." },
+    { "term": "Least privilege", "definition": "Giving each tool or user only the minimum access it needs to do its job." },
+    { "term": "Approval gate", "definition": "A checkpoint that asks a person to confirm a risky action before the harness runs it." },
+    { "term": "Telemetry", "definition": "Automatic recording of events such as model calls, tool calls, tokens, cost and latency for monitoring and debugging." },
+    { "term": "Trace", "definition": "A timeline of all steps in one agent run, grouped by a task id so failures can be inspected." },
+    { "term": "Replay", "definition": "Re-running a recorded run using saved inputs and mocked tool results to debug behavior changes safely." },
+    { "term": "Evaluation", "definition": "Testing an agent or harness on a set of tasks and measuring success, steps, cost, latency and safety." }
+  ],
+  "resources": [
+    { "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering", "url": "https://arxiv.org/abs/2405.15793", "type": "paper", "note": "Describes how the interface a harness gives the model, including commands, edit tools, feedback and context limits, strongly shapes performance." },
+    { "title": "SWE-agent Documentation", "url": "https://swe-agent.com/latest/", "type": "docs", "note": "Official docs for a real coding agent harness, covering its loop, tools, configuration and trajectory inspection." },
+    { "title": "Anthropic: Building Effective Agents", "url": "https://www.anthropic.com/engineering/building-effective-agents", "type": "article", "note": "Practical guidance on keeping agent design simple and composing patterns without unnecessary complexity." },
+    { "title": "OpenTelemetry Semantic Conventions for Generative AI", "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/", "type": "docs", "note": "A standard set of attribute names for tracing model calls, token usage and tool activity across monitoring tools." },
+    { "title": "12-Factor Agents", "url": "https://github.com/humanlayer/12-factor-agents", "type": "article", "note": "A widely read collection of engineering principles for building reliable agents, including owning your prompts and control flow." },
+    { "title": "Hamel Husain: Your AI Product Needs Evals", "url": "https://hamel.dev/blog/posts/evals/", "type": "article", "note": "A practical guide to building evaluation sets, inspecting traces and using error analysis to improve AI systems." }
+  ],
+  "prerequisites": ["agents"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is an agent harness?",
+      "choices": [
+        "A faster model for coding tasks",
+        "A container that only stores logs",
+        "The engineering scaffold around the model: context, tools, loop, permissions, logging and evals",
+        "A type of database for vector search"
+      ],
+      "answer": 2,
+      "explanation": "The harness is all the code and configuration around the model that control its context, tools, loop, safety and observability."
+    },
+    {
+      "id": "q2",
+      "question": "The model proposes a tool call. Who should validate the arguments and check permissions?",
+      "choices": [
+        "The harness in application code",
+        "The model during generation",
+        "The user reading the prompt",
+        "The vector database"
+      ],
+      "answer": 0,
+      "explanation": "The model only proposes. Validation, permissions, approvals and execution belong in harness code outside the model."
+    },
+    {
+      "id": "q3",
+      "question": "What is context engineering in a harness?",
+      "choices": [
+        "Compressing the model weights",
+        "Choosing fine-tuning hyperparameters",
+        "Writing the system prompt only",
+        "Deciding what fills the context window and managing it with retrieval, memory files and compaction"
+      ],
+      "answer": 3,
+      "explanation": "Context engineering plans the token budget across instructions, task, history, tool results and memory, and manages overflow with compaction."
+    },
+    {
+      "id": "q4",
+      "question": "What does compaction do?",
+      "choices": [
+        "Deletes the tool registry",
+        "Summarizes or trims older context so key facts and the goal still fit the token budget",
+        "Increases the model temperature",
+        "Runs tools in parallel"
+      ],
+      "answer": 1,
+      "explanation": "Compaction replaces old turns with a compact summary while keeping the goal, decisions and important facts within the window."
+    },
+    {
+      "id": "q5",
+      "question": "When should a harness retry a failed tool call?",
+      "choices": [
+        "Always, as many times as needed",
+        "Never, because errors should crash the run",
+        "Only for safe or idempotent operations on transient errors, with capped backoff",
+        "Only when the model asks in all capital letters"
+      ],
+      "answer": 2,
+      "explanation": "Retries make sense for temporary failures on operations that are safe to repeat, such as reads or calls with an idempotency key, with limits and backoff."
+    },
+    {
+      "id": "q6",
+      "question": "Which is the purpose of a sandbox in an agent harness?",
+      "choices": [
+        "To run risky tools with limited filesystem, network and resource access",
+        "To make the model generate longer answers",
+        "To store embeddings",
+        "To replace human approvals"
+      ],
+      "answer": 0,
+      "explanation": "A sandbox restricts what executing tools or code can touch, such as files, network and CPU time, limiting the damage from mistakes or attacks."
+    },
+    {
+      "id": "q7",
+      "question": "A destructive tool is about to delete a repository. What is the best harness behavior?",
+      "choices": [
+        "Run it automatically if the model is confident",
+        "Hide it from logs to avoid clutter",
+        "Skip validation so it runs faster",
+        "Require an explicit approval gate and log the decision"
+      ],
+      "answer": 3,
+      "explanation": "Destructive actions should pass through an approval gate showing the exact action, and both the request and decision should be logged."
+    },
+    {
+      "id": "q8",
+      "question": "Why record traces with every model and tool call?",
+      "choices": [
+        "To make the model train faster",
+        "So failures can be inspected, replayed and evaluated, and costs and latency understood",
+        "To eliminate the need for tests",
+        "To remove the step budget"
+      ],
+      "answer": 1,
+      "explanation": "Traces give a timeline of the run, making debugging, replay, cost tracking and evaluation possible."
+    },
+    {
+      "id": "q9",
+      "question": "Why is untrusted tool output a security problem even inside a harness?",
+      "choices": [
+        "Tool output cannot be logged",
+        "Tool output is always encrypted",
+        "Hidden instructions in tool output may try to trigger unsafe actions, so permissions and approvals must live in code",
+        "Sandboxes disable logging"
+      ],
+      "answer": 2,
+      "explanation": "Tool output can carry prompt injection. The harness must treat it as data and enforce permissions, least privilege and approvals in code."
+    },
+    {
+      "id": "q10",
+      "question": "Which is a sensible first harness for a new task?",
+      "choices": [
+        "A single loop with a few tools, a step budget, logging and a small eval set",
+        "Fifty tools with no budget but an elaborate dashboard",
+        "No logs and no tests so it stays simple",
+        "A multi-agent system with five workers on day one"
+      ],
+      "answer": 0,
+      "explanation": "Start with the simplest bounded loop and a handful of clear tools, then add features only when evals show they help."
+    },
+    {
+      "id": "q11",
+      "question": "What trade-off comes with adding more harness complexity?",
+      "choices": [
+        "The model automatically becomes smarter",
+        "More code to maintain and debug, plus higher cost and latency, so add features only when evals show they help",
+        "Tokens stop counting",
+        "Approvals become unnecessary"
+      ],
+      "answer": 1,
+      "explanation": "Each extra layer adds maintenance burden and often latency or cost. Complexity should be justified by measured improvements."
+    },
+    {
+      "id": "q12",
+      "question": "What is replay in harness debugging?",
+      "choices": [
+        "Training the model again from scratch",
+        "Deleting traces after each run",
+        "Sending the same prompt to three vendors",
+        "Re-running a recorded task with saved inputs or mocked tools to see where behavior changed"
+      ],
+      "answer": 3,
+      "explanation": "Replay uses a recorded trace to rerun the loop deterministically, which helps isolate the effect of prompt, tool or controller changes."
+    }
+  ]
+}

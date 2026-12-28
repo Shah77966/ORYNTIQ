@@ -1,0 +1,197 @@
+{
+  "slug": "vision-models",
+  "title": "Computer Vision Models",
+  "area": "vision-generative",
+  "level": "intermediate",
+  "minutes": 55,
+  "summary": "Go beyond basic CNNs: train image classifiers with augmentation and transfer learning, understand ResNet, YOLO and segmentation at a high level, meet Vision Transformers, and measure results with the right metrics.",
+  "whyItMatters": [
+    "Convolutional neural networks are great at saying what is in an image, but real applications need much more. A self-driving car must draw boxes around pedestrians and lane lines. A medical tool must outline a tumour pixel by pixel. A photo app must find every picture of your dog among millions of uploads. These jobs use a wider family of vision models: classifiers, detectors, segmentation networks and vision transformers. This lesson maps that landscape in plain language and shows how these models are trained and judged.",
+    "Most people will not train a huge vision model from scratch. Instead they take a model already trained on a large dataset and adapt it to their own smaller dataset, a technique called transfer learning. Knowing how that works, which data augmentations help, and which metric actually measures success will let you build useful tools with modest data and modest hardware. It also helps you spot when a high accuracy score is hiding a serious problem.",
+    "Finally, vision models are the eyes of modern multimodal systems. Vision-language models pair a vision encoder with a language model, and diffusion models generate images by learning to reverse noise. Both build on ideas introduced here, such as feature extraction, pretraining and evaluation. Understanding the strengths and biases of vision models is therefore a foundation for the whole vision and generative area."
+  ],
+  "simple": [
+    "Computer vision is not one task but a family of tasks. **Image classification** gives one label to a whole image, such as cat or dog. **Object detection** finds each object with a **bounding box**, a rectangle drawn around it, plus a class label. **Image segmentation** gives a label to every pixel. **Semantic segmentation** groups all pixels of the same class together, so every road pixel gets the label road. **Instance segmentation** also separates individual objects, so two cars get two different masks. Other tasks include depth estimation, pose estimation and image retrieval, where you search for similar images.",
+    "To train an image classifier you need a dataset of labeled images, split into a training set, a validation set and a test set. Famous datasets include MNIST for handwritten digits, CIFAR-10 for small color images and ImageNet with over a million images in a thousand classes. **Data augmentation** creates new training examples by applying random flips, crops, rotations or color changes to existing images. It helps the model ignore irrelevant changes. **Transfer learning** starts from a model **pretrained** on a large dataset, freezes most of its layers and trains a new final layer on your smaller dataset. **Fine-tuning** instead updates some or all layers with a small learning rate.",
+    "Several architectures moved the field forward. **AlexNet** in 2012 showed that a deep CNN trained on graphics processors could win ImageNet by a wide margin. **VGG** showed that stacking many small 3 by 3 convolutions works well. **ResNet** introduced **skip connections**, which add a layer's input directly to its output. These shortcuts let signals and gradients travel easily through very deep networks. **MobileNet** uses **depthwise separable convolutions** to cut computation for phones. **EfficientNet** scales depth, width and image resolution together with a simple rule to get good accuracy at low cost.",
+    "Object detection predicts boxes and labels. **Two-stage** detectors first propose regions that might contain objects, then classify each region. The **R-CNN** family works this way: R-CNN uses an external region proposal method, Fast R-CNN shares computation across regions, and Faster R-CNN learns to propose regions itself with a small network. **One-stage** detectors skip the proposal step and predict boxes and classes directly from a grid, which is faster. **YOLO** is the best-known example. **IoU** measures overlap between two boxes, and **non-maximum suppression** removes duplicate boxes that point at the same object.",
+    "In **semantic segmentation**, every pixel gets a class, but touching objects of the same class merge into one blob. In **instance segmentation**, each object also gets its own identity. Fully convolutional networks replace dense layers with convolutions to output a label map. **U-Net** adds skip connections between its shrinking and growing halves so fine details survive, and it is popular in medical imaging. **Mask R-CNN** extends Faster R-CNN by adding a small mask branch, giving both boxes and instance masks. Common segmentation metrics are **pixel accuracy** and **IoU**, also called the Jaccard index, computed per class over pixels.",
+    "A **Vision Transformer** or **ViT** takes a different path. It cuts the image into fixed-size patches, turns each patch into a vector, and runs a standard transformer encoder with self-attention over the patches. It can model long-range relationships, but it usually needs more data or strong pretraining than a CNN because it has fewer built-in assumptions about images. Evaluation uses different metrics per task. Classification often uses accuracy, but with rare classes the precision, recall and F1 measures from the machine learning lesson matter more. Detection uses **mean average precision** or mAP, and segmentation uses IoU or Dice. Always compare on a held-out test set, and check results for different groups of people or conditions."
+  ],
+  "deep": [
+    "### Training image classifiers in practice\n\nA classifier is only as good as its data. A typical pipeline loads images, resizes them to a fixed size such as 224 by 224, converts them to tensors, and normalizes each color channel by subtracting a mean and dividing by a standard deviation computed on the training set. The training set updates weights, the validation set chooses settings such as learning rate and how many layers to unfreeze, and the test set is used once at the end. If a dataset is small, augmentation adds variety: random cropping, horizontal flipping, small rotations, brightness and contrast jitter, and sometimes erasing random patches. Augmentation must respect the task; flipping a photo of a street sign can make text unreadable, and flipping medical scans may not match real anatomy.\n\nWith transfer learning, you load a pretrained backbone, remove its old classifier, and attach a new final layer with one output per class. In the first stage you freeze the backbone and train only the new layer, which is fast and needs little data. In the second stage you unfreeze the last few blocks and train them with a much smaller learning rate so the useful features adapt without being destroyed. This works because early layers learn general patterns such as edges and textures that transfer across domains. Watch for overfitting when the new dataset is tiny, and watch for class imbalance: if one class is rare, accuracy alone will look great while the model misses that class. Track per-class precision and recall, and use class weights or balanced sampling when needed.",
+    "### Architecture ideas that matter\n\nAlexNet combined convolution, ReLU activations, dropout and data augmentation, and trained on two graphics cards. It proved that depth plus data plus compute beats hand-crafted features. VGG made the architecture simpler and deeper by repeating 3 by 3 convolutions with pooling between blocks. Its weakness is cost: VGG has many parameters and is slow compared with later designs.\n\nResNet solved a problem that appeared as networks passed roughly twenty layers: training accuracy got worse, not because of overfitting, but because optimization became hard. A **skip connection** computes `output = F(x) + x`, where `F(x)` is what a small block of layers learns and `x` is the untouched input. If the best thing for a block is to do nothing, it can push `F(x)` near zero and pass `x` straight through. The shortcut also gives gradients a direct path backward, so very deep stacks train reliably. ResNet won ImageNet in 2015 and made hundred-layer networks practical.\n\nEfficiency became important for phones and embedded devices. MobileNet uses **depthwise separable convolutions**: first a separate spatial filter is applied to each channel, then a 1 by 1 convolution mixes channels. This costs far fewer multiplications than a standard convolution with a similar receptive field. EfficientNet instead searched for a good base block and then scaled depth, width and input resolution together with a fixed ratio, getting strong accuracy per unit of compute.",
+    "### Object detection: boxes, IoU and mAP\n\nA detection model outputs a list of boxes, each with a class and a confidence score. Boxes are usually written as `(x1, y1, x2, y2)` for the top-left and bottom-right corners, or as center coordinates plus width and height. **IoU** compares a predicted box with a true box: `IoU = area of overlap / area of union`. If the boxes do not touch, IoU is 0; if they match exactly, IoU is 1. A prediction is often counted as correct when its IoU with a true box is at least 0.5, and some benchmarks average over several thresholds.\n\nThe R-CNN family uses two stages. R-CNN crops many candidate regions and runs a CNN on each one, which is slow. Fast R-CNN runs the CNN once on the whole image, then pools features for each region. Faster R-CNN adds a **region proposal network** that shares the image features and learns to suggest regions, making detection much faster. One-stage detectors such as YOLO and SSD skip proposals: they divide the image into a grid and predict boxes, objectness scores and classes at each location in one pass. They are usually faster and easier to deploy in real time. Modern models predict many overlapping boxes, so **non-maximum suppression** sorts them by confidence and removes boxes that overlap a higher-scoring box of the same class too much.\n\n**Mean average precision**, or mAP, is the standard detection score. For one class, you sort predictions by confidence from high to low and compute precision and recall at each step. The precision-recall curve shows how many false alarms you accept to catch more objects. Average precision, or AP, is the area under that curve, and mAP averages AP across classes. A high mAP means the model finds objects with good boxes and few false alarms. A single mAP number can still hide failures on rare classes, small objects or crowded scenes, so report per-class and per-size results when it matters.",
+    "### Segmentation and pixel labels\n\nSemantic segmentation predicts a class for every pixel, so the output has the same height and width as the input, with one channel per class. Fully convolutional networks replaced the final dense layers of a classifier with convolutions and upsampling so the output stays a spatial map. U-Net uses an encoder that shrinks the image and a decoder that grows it back. Skip connections copy high-resolution features from the encoder to the matching decoder level, which helps the model place sharp boundaries.\n\nInstance segmentation needs to tell two touching objects of the same class apart. Mask R-CNN adds a mask branch to Faster R-CNN, so each detected box also gets a small pixel mask. Panoptic segmentation combines the two ideas: every pixel gets a class, and countable objects such as people or cars also get distinct instance IDs.\n\nPixel accuracy is easy to understand but can mislead when one class fills most of the image. If 95 percent of a scan is background, a model that labels everything background gets 95 percent pixel accuracy. **IoU** for a class is the overlap divided by the union of predicted and true pixels for that class; the mean IoU averages it over classes. **Dice score** is similar and is written as `2 * TP / (2 * TP + FP + FN)`. In medical imaging, Dice is often reported because it handles small, unbalanced regions more informatively than raw pixel accuracy.",
+    "### Vision Transformers and the CNN comparison\n\nA Vision Transformer divides an image into fixed patches, for example 16 by 16 pixels. Each patch is flattened and passed through a linear layer to make a vector, called a patch embedding. The model adds positional embeddings so it knows where each patch came from, and prepends a special learnable class token. A standard transformer encoder then applies self-attention over all patch tokens. The class token's final vector is used for classification, or the patch tokens are reshaped for tasks such as segmentation.\n\nSelf-attention lets every patch look at every other patch from the very first layer. A CNN builds long-range context slowly by stacking local convolutions and pooling. That makes transformers flexible, but it also removes useful assumptions: a CNN knows that nearby pixels belong together and needs less data to learn edges. ViTs therefore tend to underperform CNNs on small datasets unless they are pretrained on very large collections, or trained with strong augmentation and distillation from a CNN teacher. Hybrid models combine convolutional stems with transformer blocks, and newer efficient attention designs aim to keep the long-range benefits at lower cost.\n\nFor latent features, both families produce a vector or grid of vectors per image. Those features feed detection and segmentation heads, and they are also the vision encoder in vision-language models. So choosing a backbone is a trade between accuracy, speed, data needs and the task's demand for fine spatial detail.",
+    "### Metrics, limitations and bias\n\nPick the metric before you train. For balanced classification, accuracy is fine; for rare classes, report precision, recall, F1 and a confusion matrix. For detection, report mAP at a stated IoU threshold, plus per-class and per-size breakdowns. For segmentation, report IoU or Dice per class. Calibration also matters in safety-critical settings: if a model says it is 90 percent sure, it should be right about 90 percent of the time. A single held-out test set gives one honest estimate, but a hard or different test set, such as images from another hospital or another country, is needed to know how the model transfers.\n\nVision models fail in predictable ways. They can latch onto spurious cues, such as a hospital logo or snow in the background, instead of the real object. They can be fooled by small carefully crafted pixel changes, and they can degrade when lighting, camera quality or weather changes. Dataset bias is a serious problem: a face or medical model trained on one population may be much less accurate on another, and labels themselves can contain human stereotypes. Privacy is another concern, because photos show faces, homes and documents, and generative vision systems can copy or imitate people. Good practice includes documenting the training data, testing on subgroups, reporting failure rates, keeping a human in the loop for high-stakes decisions, and being honest about what the model cannot see."
+  ],
+  "workedExample": {
+    "title": "Compute IoU for two bounding boxes in Python",
+    "scenario": "A detector proposes a box around a car. The ground-truth box is `[50, 60, 200, 220]` and the predicted box is `[100, 80, 260, 240]`, both in `(x1, y1, x2, y2)` pixel format. You want to know whether the prediction should count as a hit at the common IoU threshold of 0.5. You will compute the overlap, the union and the IoU, then test a second, tighter prediction.",
+    "steps": [
+      "Find the intersection rectangle by taking the larger of the two left edges, the larger of the two top edges, the smaller of the two right edges and the smaller of the two bottom edges.",
+      "Clamp the intersection width and height at zero so boxes that do not overlap give an area of 0 instead of a negative number.",
+      "Compute each box's area and the union area using `area_a + area_b - intersection` so the overlap is not counted twice.",
+      "Divide the intersection area by the union area and round the IoU to three decimals.",
+      "Check the result against the 0.5 threshold, then repeat with the second prediction `[60, 70, 190, 210]` to see a matched box."
+    ],
+    "code": {
+      "language": "python",
+      "content": "def iou(box_a, box_b):\n    ax1, ay1, ax2, ay2 = box_a\n    bx1, by1, bx2, by2 = box_b\n\n    inter_x1 = max(ax1, bx1)\n    inter_y1 = max(ay1, by1)\n    inter_x2 = min(ax2, bx2)\n    inter_y2 = min(ay2, by2)\n\n    inter_w = max(0, inter_x2 - inter_x1)\n    inter_h = max(0, inter_y2 - inter_y1)\n    intersection = inter_w * inter_h\n\n    area_a = (ax2 - ax1) * (ay2 - ay1)\n    area_b = (bx2 - bx1) * (by2 - by1)\n    union = area_a + area_b - intersection\n\n    if union == 0:\n        return 0.0\n    return intersection / union\n\ntruth = [50, 60, 200, 220]\nprediction = [100, 80, 260, 240]\ntighter = [60, 70, 190, 210]\n\nprint(round(iou(truth, prediction), 3))  # 0.393\nprint(round(iou(truth, tighter), 3))     # 0.758\nprint(iou(truth, prediction) >= 0.5)     # False\nprint(iou(truth, tighter) >= 0.5)        # True"
+    },
+    "result": "For the first prediction, the overlap runs from x = 100 to 200 and from y = 80 to 220, so the intersection is `100 * 140 = 14000`. The truth box area is `150 * 160 = 24000` and the prediction area is `160 * 160 = 25600`. The union is `24000 + 25600 - 14000 = 35600`, giving `IoU = 14000 / 35600 = 0.393`. That is below 0.5, so the box is usually counted as a miss even though it covers the same object. A model can be improved by better box regression, not just better classification. The tighter box sits fully inside the truth box, so the intersection is its whole area of `130 * 140 = 18200`, the truth area is still 24000, and `IoU = 18200 / 24000 = 0.758`, which passes the threshold. Notice that IoU ignores class labels and confidence, so real evaluation must also check the predicted class and may average over several thresholds in mAP."
+  },
+  "exercise": {
+    "prompt": "Part 1: Complete the `iou` function and compute the IoU between the ground-truth box `[30, 40, 150, 180]` and the predicted box `[50, 60, 170, 200]`. Both are in `(x1, y1, x2, y2)` format. Decide whether the detection counts as correct at an IoU threshold of 0.5.\n\nPart 2: Choose the best metric for each task and explain why in one sentence: (a) counting cars and pedestrians in street photos; (b) outlining a tumour in a medical scan where most pixels are healthy; (c) sorting products into 99 percent normal and 1 percent defective.",
+    "starterCode": {
+      "language": "python",
+      "content": "def iou(box_a, box_b):\n    ax1, ay1, ax2, ay2 = box_a\n    bx1, by1, bx2, by2 = box_b\n    # TODO: compute the intersection rectangle\n    inter_x1 = ...\n    inter_y1 = ...\n    inter_x2 = ...\n    inter_y2 = ...\n    inter_w = max(0, inter_x2 - inter_x1)\n    inter_h = max(0, inter_y2 - inter_y1)\n    intersection = inter_w * inter_h\n    # TODO: compute union and return intersection / union\n    ...\n\ntruth = [30, 40, 150, 180]\npredicted = [50, 60, 170, 200]\nscore = iou(truth, predicted)\nprint(round(score, 3), score >= 0.5)"
+    },
+    "hints": [
+      "The intersection left and top edges are the maximum of the two left and top values, while the right and bottom edges are the minimum of the two right and bottom values.",
+      "Each box area is width times height. The union is the sum of both areas minus the intersection, because the overlap was counted twice.",
+      "For the given boxes, the intersection is 100 by 120 and each box has area 16800.",
+      "Pick mAP when you must find and locate several objects, IoU or Dice when you label pixels, and precision plus recall when one class is rare."
+    ],
+    "solution": "Part 1: The intersection runs from x = 50 to 150 and from y = 60 to 180, so its area is `100 * 120 = 12000`. Each box is `120` by `140`, so each area is `16800`. The union is `16800 + 16800 - 12000 = 21600`, and `IoU = 12000 / 21600 = 0.556`. Since 0.556 is above 0.5, the detection counts as correct at the usual threshold. It is only a partial match, so a stricter threshold such as 0.75 would reject it.\n\nPart 2: (a) Use mAP, because detection needs to find multiple objects and measure both box overlap and class correctness across classes. (b) Use per-class IoU or Dice, because pixel accuracy would look high even if the model missed the small tumour region. (c) Use precision and recall, or F1, because accuracy would be about 99 percent for a lazy model that predicts normal every time while missing every defective product.\n\nSolution code:\n\n```python\ndef iou(box_a, box_b):\n    ax1, ay1, ax2, ay2 = box_a\n    bx1, by1, bx2, by2 = box_b\n    inter_x1 = max(ax1, bx1)\n    inter_y1 = max(ay1, by1)\n    inter_x2 = min(ax2, bx2)\n    inter_y2 = min(ay2, by2)\n    inter_w = max(0, inter_x2 - inter_x1)\n    inter_h = max(0, inter_y2 - inter_y1)\n    intersection = inter_w * inter_h\n    area_a = (ax2 - ax1) * (ay2 - ay1)\n    area_b = (bx2 - bx1) * (by2 - by1)\n    union = area_a + area_b - intersection\n    return intersection / union if union else 0.0\n\ntruth = [30, 40, 150, 180]\npredicted = [50, 60, 170, 200]\nscore = iou(truth, predicted)\nprint(round(score, 3), score >= 0.5)  # 0.556 True\n```"
+  },
+  "mistakes": [
+    "Using accuracy alone on an imbalanced dataset. A classifier that always predicts the common class can score 99 percent while catching none of the rare cases.",
+    "Training a large CNN from scratch on a few hundred images. Transfer learning from a pretrained backbone usually works better and trains faster.",
+    "Applying augmentations that change the meaning of the image, such as horizontal flips on text or medical orientation-sensitive scans.",
+    "Confusing semantic and instance segmentation. Semantic labels every pixel by class, while instance segmentation also separates individual objects of the same class.",
+    "Comparing box predictions with simple pixel distance instead of IoU, or forgetting that IoU says nothing about the predicted class or confidence.",
+    "Reporting a single mAP number without per-class or per-size results, which can hide failures on rare or small objects.",
+    "Assuming a vision model trained on one hospital, country or camera will work equally well elsewhere without checking for bias and distribution shift."
+  ],
+  "diagram": "flowchart TD\n  A[Image] --> B{What answer is needed?}\n  B -->|One label| C[Classification]\n  B -->|Boxes and labels| D[Object detection]\n  B -->|A label for each pixel| E[Segmentation]\n  C --> F[Accuracy plus per class metrics]\n  D --> G[mAP and IoU]\n  E --> H[Pixel accuracy IoU or Dice]\n  F --> I[Check bias and test on new data]\n  G --> I\n  H --> I",
+  "diagramCaption": "Choose the vision task first, then pick the metric that matches its output, and always validate on held-out data for bias and shift.",
+  "visualSteps": [
+    {
+      "title": "The vision task landscape",
+      "description": "Classification gives one label per image. Detection adds boxes around objects. Segmentation labels pixels and can separate individual instances.",
+      "diagram": "flowchart LR\n  A[Input image] --> B[Classification: one label]\n  A --> C[Detection: boxes plus labels]\n  A --> D[Semantic segmentation: class per pixel]\n  A --> E[Instance segmentation: mask per object]"
+    },
+    {
+      "title": "Transfer learning pipeline",
+      "description": "Start from a pretrained backbone, replace the final classifier layer, freeze the backbone and train the new head. Then optionally fine-tune the last blocks with a small learning rate.",
+      "diagram": "flowchart LR\n  A[Pretrained backbone] --> B[Freeze layers]\n  B --> C[Attach new classifier head]\n  C --> D[Train head on small dataset]\n  D --> E[Unfreeze last blocks]\n  E --> F[Fine tune with small learning rate]"
+    },
+    {
+      "title": "Two-stage versus one-stage detection",
+      "description": "Two-stage detectors propose regions first, then classify and refine them. One-stage detectors predict boxes and classes directly from a grid, trading some accuracy for speed.",
+      "diagram": "flowchart TD\n  A[Input image] --> B{Detector style}\n  B -->|Two stage| C[Propose candidate regions]\n  C --> D[Classify and refine each region]\n  B -->|One stage| E[Predict boxes and classes on a grid]\n  D --> F[Remove duplicate boxes]\n  E --> F\n  F --> G[Score with mAP]"
+    }
+  ],
+  "glossary": [
+    { "term": "Bounding box", "definition": "A rectangle around an object, usually stored as two corner coordinates or as a center plus width and height." },
+    { "term": "Intersection over Union", "definition": "The overlap area of two boxes or masks divided by their combined area. It ranges from 0 for no overlap to 1 for an exact match." },
+    { "term": "Mean average precision", "definition": "A detection score that computes precision and recall across confidence thresholds for each class, averages the precision-recall area per class, then averages over classes." },
+    { "term": "Transfer learning", "definition": "Reusing a model trained on a large dataset as the starting point for a new, usually smaller, dataset." },
+    { "term": "Fine-tuning", "definition": "Continuing training on some or all layers of a pretrained model with a small learning rate so its features adapt to a new task." },
+    { "term": "Pretraining", "definition": "The first training stage on a large general dataset, which teaches broad features that later tasks can reuse." },
+    { "term": "Data augmentation", "definition": "Creating extra training examples by applying label-preserving changes such as random crops, flips, rotations and color jitter." },
+    { "term": "Skip connection", "definition": "A shortcut that adds a block's input directly to its output, helping gradients flow and letting very deep networks train." },
+    { "term": "Depthwise separable convolution", "definition": "A cheap convolution split into a per-channel spatial filter followed by a 1 by 1 convolution that mixes channels." },
+    { "term": "Semantic segmentation", "definition": "Giving every pixel a class label, where all objects of the same class share one label map." },
+    { "term": "Instance segmentation", "definition": "Giving every pixel a label while also separating individual objects of the same class into different masks." },
+    { "term": "Vision Transformer", "definition": "A vision model that cuts an image into patches, embeds them as tokens and applies transformer self-attention over the patches." },
+    { "term": "Non-maximum suppression", "definition": "A post-processing step that removes overlapping low-confidence detection boxes and keeps the best box for each object." }
+  ],
+  "resources": [
+    { "title": "CS231n: Convolutional Neural Networks", "url": "https://cs231n.github.io/convolutional-networks/", "type": "tutorial", "note": "Clear notes on CNN layers, pooling and classic architectures that prepare you for the models in this lesson." },
+    { "title": "Stanford CS231n course site", "url": "https://cs231n.stanford.edu/", "type": "course", "note": "Course materials and assignments on visual recognition, detection, segmentation and transformers for vision." },
+    { "title": "PyTorch transfer learning tutorial", "url": "https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html", "type": "tutorial", "note": "Step by step code for fine-tuning a pretrained ResNet classifier on a small image dataset." },
+    { "title": "Deep Residual Learning for Image Recognition", "url": "https://arxiv.org/abs/1512.03385", "type": "paper", "note": "The original ResNet paper that introduced skip connections and explained why very deep networks become hard to train." },
+    { "title": "Hugging Face ViT documentation", "url": "https://huggingface.co/docs/transformers/model_doc/vit", "type": "docs", "note": "Reference for a ready to use Vision Transformer model, including inputs, outputs and pretrained checkpoints." },
+    { "title": "Dive into Deep Learning: Computer Vision", "url": "https://d2l.ai/chapter_computer-vision/index.html", "type": "book", "note": "A free textbook chapter covering image augmentation, fine-tuning, object detection and semantic segmentation with runnable code." }
+  ],
+  "prerequisites": ["cnns"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Which task finds each object in an image with a rectangle and a class label?",
+      "choices": ["Image classification", "Semantic segmentation", "Object detection", "Image retrieval"],
+      "answer": 2,
+      "explanation": "Object detection outputs bounding boxes with class labels and confidence scores for each object, while classification gives one label for the whole image."
+    },
+    {
+      "id": "q2",
+      "question": "What does data augmentation do?",
+      "choices": ["Creates new training examples with label-preserving changes like flips and crops", "Adds more labels to the test set by hand", "Deletes hard training images", "Increases the number of output classes"],
+      "answer": 0,
+      "explanation": "Augmentation applies random transformations to existing images, which gives the model more varied examples without changing the correct label."
+    },
+    {
+      "id": "q3",
+      "question": "Why do skip connections help very deep networks train?",
+      "choices": ["They remove the need for activation functions", "They give gradients and information a direct path through the network", "They make every layer share the same weights", "They increase the number of output classes"],
+      "answer": 1,
+      "explanation": "A skip connection adds a block's input to its output. Gradients can flow straight back through the shortcut, and a block can learn a small change instead of a full mapping."
+    },
+    {
+      "id": "q4",
+      "question": "How do one-stage detectors like YOLO differ from two-stage detectors?",
+      "choices": ["They only work on grayscale images", "They need a separate region proposal network", "They never predict class labels", "They predict boxes and classes directly in one pass without a separate proposal stage"],
+      "answer": 3,
+      "explanation": "One-stage detectors such as YOLO predict boxes, classes and objectness directly from a grid in a single pass. Two-stage detectors first propose regions and then classify them."
+    },
+    {
+      "id": "q5",
+      "question": "A prediction box and a true box have intersection area 300 and union area 1200. What is the IoU?",
+      "choices": ["0.75", "3.0", "0.25", "0.50"],
+      "answer": 2,
+      "explanation": "IoU is the intersection area divided by the union area, so 300 / 1200 = 0.25. It would be below a 0.5 match threshold."
+    },
+    {
+      "id": "q6",
+      "question": "What is the difference between semantic and instance segmentation?",
+      "choices": ["Semantic labels every pixel by class, while instance segmentation also separates individual objects of the same class", "Semantic segmentation only draws boxes", "Instance segmentation gives one label to the whole image", "They are exactly the same task"],
+      "answer": 0,
+      "explanation": "Semantic segmentation groups all pixels of a class together. Instance segmentation adds a separate mask for each individual object, so two people get two masks."
+    },
+    {
+      "id": "q7",
+      "question": "How does a Vision Transformer process an image?",
+      "choices": ["It slides a single kernel over the image with shared weights", "It stores the image as text and runs a language model", "It applies only max pooling layers", "It splits the image into patches, embeds them as tokens and applies self-attention"],
+      "answer": 3,
+      "explanation": "A ViT cuts the image into patches, projects each patch into a vector, adds position information and runs transformer self-attention over the patch tokens."
+    },
+    {
+      "id": "q8",
+      "question": "Which metric is the standard score for object detection?",
+      "choices": ["Pixel accuracy", "Mean average precision or mAP", "Top-1 accuracy", "Mean squared error"],
+      "answer": 1,
+      "explanation": "mAP builds precision-recall curves at a box overlap threshold, computes average precision per class and averages over classes. It reflects box quality and class correctness."
+    },
+    {
+      "id": "q9",
+      "question": "Why can pixel accuracy be misleading in semantic segmentation?",
+      "choices": ["A model can score high by labelling the dominant background class correctly while missing small objects", "Pixel accuracy can only be computed for grayscale images", "It always rewards bounding box overlap", "It is the same as mAP"],
+      "answer": 0,
+      "explanation": "When most pixels belong to one class, predicting that class everywhere gives high pixel accuracy while catching none of the small or rare objects. Per-class IoU or Dice is more informative."
+    },
+    {
+      "id": "q10",
+      "question": "What is transfer learning in image classification?",
+      "choices": ["Moving images between folders on disk", "Training a model on random noise", "Starting from a pretrained model and adapting it to a new dataset", "Changing the image labels into numbers only"],
+      "answer": 2,
+      "explanation": "Transfer learning reuses a model trained on a large dataset. You freeze the backbone, train a new classifier head on your data and optionally fine-tune later layers."
+    },
+    {
+      "id": "q11",
+      "question": "What does non-maximum suppression do in object detection?",
+      "choices": ["Increases the confidence of every box", "Removes all boxes from the image", "Changes class labels into probabilities", "Removes overlapping low-confidence boxes and keeps the best box for each object"],
+      "answer": 3,
+      "explanation": "Detectors often output many overlapping boxes for one object. Non-maximum suppression sorts boxes by confidence and removes duplicates that overlap a better box of the same class too much."
+    },
+    {
+      "id": "q12",
+      "question": "Why do Vision Transformers often need more training data than CNNs?",
+      "choices": ["They cannot use color images", "They lack the built-in assumption that nearby pixels belong together, so they must learn it from data", "They have no learnable weights", "They only use one patch per image"],
+      "answer": 1,
+      "explanation": "Self-attention treats patches as a set and has little built-in knowledge of image locality. CNNs encode local structure and weight sharing directly, which helps them learn from smaller datasets."
+    }
+  ]
+}

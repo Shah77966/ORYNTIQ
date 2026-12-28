@@ -1,0 +1,197 @@
+{
+  "slug": "fine-tuning",
+  "title": "Fine-Tuning Language Models",
+  "area": "llms",
+  "level": "intermediate",
+  "minutes": 60,
+  "summary": "Learn how fine-tuning adapts a pretrained language model: instruction-response data, training settings, overfitting, LoRA and PEFT, forgetting and honest evaluation.",
+  "whyItMatters": [
+    "A pretrained language model knows general language, but it does not automatically know your task, your company's style or your special format. Fine-tuning is the step that adapts it. You continue training the model on a smaller, focused dataset so its weights shift toward the behavior you want. Many instruction-following chat assistants are built this way, and small open models are often fine-tuned to handle a single job cheaply.",
+    "Fine-tuning is not always the right answer. Prompting is faster and cheaper, and retrieval is better when answers must come from documents that change. Fine-tuning shines when you need consistent style or format, a specific classification task, or a small model that runs cheaply at high volume. Knowing the trade-offs stops you from spending money on training a model when a better prompt or a search step would have solved the problem.",
+    "This lesson walks through the whole fine-tuning loop: preparing instruction-response data, choosing training settings, avoiding overfitting, using parameter-efficient methods such as LoRA, watching for catastrophic forgetting and evaluating the result honestly. These skills are used daily by teams that ship AI features."
+  ],
+  "simple": [
+    "**Fine-tuning** means taking a model that has already been trained on huge amounts of text and continuing its training on a smaller dataset for your task. Training adjusts the model's **weights**, the numbers that store what it has learned. You do not start from random numbers; you start from a **pretrained** checkpoint. In **supervised fine-tuning** the data is made of **instruction-response** pairs: an instruction like 'Summarize this ticket', some optional input, and the response you want. The model learns to produce responses of that kind.",
+    "How do you choose between prompting, retrieval and fine-tuning? Start with prompting, because it is cheap and fast to change. If the task needs facts from documents that change, or answers that cite sources, use **retrieval-augmented generation** (RAG): the app searches your documents and puts the relevant text in the prompt. Fine-tuning is a better fit when you want a particular style, a strict output format, a new tone, or strong performance on a narrow repeated task such as classification, and when you have many good examples. Teams often combine all three.",
+    "Good data matters more than a clever training script. A typical dataset is stored as **JSONL**, one JSON object per line. Each object has fields such as instruction, input and output, or a list of chat messages. Quality, consistency and coverage of real cases matter more than raw count. Remove duplicates and wrong answers, include hard edge cases, and split the data into a **training set** for learning and a **validation** or test set for checking. Never put the same example in both. If you generate examples with an AI model, review them for accuracy, privacy and licensing.",
+    "Training uses the same tools as pretraining: gradient descent, a loss function and batches. Key settings are the **learning rate**, which controls how big each weight update is, the number of **epochs**, which is how many passes over the dataset, and the batch size. Fine-tuning usually uses a much smaller learning rate than pretraining, because the model already knows language and you do not want to disturb it too much. Watch training loss and validation loss together. When validation loss stops improving or starts rising, stop and keep the earlier checkpoint.",
+    "Full fine-tuning updates every weight in the model. That needs a lot of memory and produces a full-size copy for each task. **Parameter-efficient fine-tuning**, or **PEFT**, updates only a small number of extra or selected parameters. **LoRA** is the most popular PEFT method. It freezes the original model and adds two small low-rank matrices to chosen layers. Training only learns those small matrices. The result is a tiny **adapter** file, often a few megabytes, and the base model is shared by many adapters. In the end, the adapter can be kept separate or merged back into the base weights for faster inference.",
+    "Fine-tuning has risks. **Catastrophic forgetting** happens when the model learns the new task so strongly that it loses some general ability, such as following other instructions or writing well outside the training style. **Overfitting** happens when it memorizes the small dataset instead of learning the pattern. Evaluation keeps you honest: test on held-out examples, compare with a good prompt on the same base model, and use both automatic metrics and human review. Check for safety and regressions too. Fine-tuning is powerful, but it is one step in a loop, not a magic fix."
+  ],
+  "deep": [
+    "### What happens during supervised fine-tuning\n\nAn instruction-response dataset is converted into tokens using the model's chat template. Prompt tokens and response tokens are separated, and the loss is computed only on the response tokens, so the model is not trained to predict the user's own words. For each example, the model predicts the next token at every response position, and cross-entropy measures how far its probabilities were from the correct tokens. Gradients then update the trainable weights.\n\nTypical fine-tuning runs for a small number of epochs, often one to three, with a learning rate much lower than pretraining. Full fine-tuning might use learning rates around 1e-5 to 2e-5; LoRA often uses a larger value such as 1e-4 to 2e-4 because fewer parameters are being trained. After every epoch, measure validation loss and task metrics on held-out examples. Save checkpoints and keep the best one. Use early stopping when validation performance stops improving, because training longer mostly memorizes the training set.",
+    "### Dataset design and quality\n\nA common JSONL format has one object per line with fields like `instruction`, `input` and `output`. Chat format uses a `messages` list with roles such as user and assistant. Keep the schema identical for every line. Write instructions the way real users will write them, not only the clean textbook version. Cover the full range of labels or tasks, include rare and difficult cases, and make sure the target outputs follow the exact format you expect at runtime.\n\nDataset size depends on the task. A narrow classification task may need only a few hundred well-chosen examples, while a broad style adaptation may need thousands. Quality wins: a small set of correct, diverse examples beats a large noisy set. Remove duplicates and contradictions, and fix formatting such as trailing spaces or inconsistent labels. Split into training, validation and test sets before any tuning. If teammates or a model generate synthetic examples, review samples for correctness, private data and copyright. Keep a test set that nobody tunes on so your final score is honest.",
+    "### Overfitting, catastrophic forgetting and evaluation\n\nOverfitting looks the same as in other machine learning: training loss keeps falling while validation loss stays flat or rises, or the model repeats training answers word for word. More diverse data, fewer epochs, a lower learning rate or a smaller adapter rank can all help. Catastrophic forgetting is related but different. It means the model gets worse at things outside the fine-tuning task, such as general conversation, reasoning or safety behavior. Mixing in a small amount of general data and evaluating on broad prompts can reduce it.\n\nEvaluation should answer a simple question: is the fine-tuned model better than a strong prompt on the same base model? Build a held-out test set that matches real use. Use task metrics such as accuracy, exact match or format validity, plus human ratings for tone and helpfulness. Add regression tests for safety, refusals and common questions. Do not test on training examples. Compare costs too: fine-tuning is only a win if quality improves enough to justify training time, storage and maintenance.",
+    "### Full fine-tuning, PEFT and LoRA\n\nFull fine-tuning updates every weight. For a model with billions of parameters, you must store the weights, gradients and optimizer states during training, which can require many GPUs. It gives the most freedom but is heavy and creates a full model copy for every task.\n\nLoRA avoids that. For a weight matrix W, it learns an update `delta W = (alpha / r) * B @ A`, where A and B are small matrices and r is the rank, often 4 to 64. The original W stays frozen, and only A and B are trained. If W is 4096 by 4096 and r is 8, the update has about 65,000 numbers instead of 16 million. Only selected layers are adapted, commonly the query and value projections, and sometimes more. The trained adapter is tiny and can be shared easily. **QLoRA** adds quantization, loading the base model in 4-bit precision to save even more memory. At inference, the adapter can be merged into the base weights so there is no extra latency.",
+    "### Cost, data needs and when not to fine-tune\n\nFine-tuning costs come from data collection, cleaning and review, GPU time, evaluation and ongoing maintenance. Every time the base model changes or the task drifts, you may need to rebuild the dataset and retrain. Data collection is often the largest cost, not the training run. Plan for labeling guidelines, quality checks and a feedback loop from production mistakes.\n\nDo not fine-tune to add fresh facts; use retrieval so facts can be updated and cited. Do not fine-tune for a one-off task; a clear prompt with examples is faster. Consider fine-tuning when you have a stable, repeated task, enough high-quality examples, and a measured gap between a prompted baseline and the quality you need, especially if a smaller tuned model can replace a larger expensive one. The safest path is incremental: build a strong prompt, then add retrieval for facts, then fine-tune if the numbers show a real gain, and keep evaluating."
+  ],
+  "workedExample": {
+    "title": "A tiny JSONL dataset and a LoRA configuration",
+    "scenario": "A small support team wants a model that turns rough notes into short, polite replies. You have started collecting instruction, input and output examples in JSONL format. Next you will configure LoRA on a base causal language model so that only small adapter matrices are trained. The code is illustrative and needs the transformers and peft libraries plus a real model name.",
+    "steps": [
+      "Store each training example as one JSON object on its own line with instruction, optional input and output fields.",
+      "Keep examples consistent in style so the model learns one clear pattern rather than mixed formats.",
+      "Load a pretrained causal language model and freeze it by wrapping it with a LoRA configuration.",
+      "Choose a small rank such as 8, set the scaling alpha and pick the layers to adapt, such as the query and value projections.",
+      "Print the trainable parameter counts to confirm that only a small adapter is being trained before starting the training loop."
+    ],
+    "code": {
+      "language": "python",
+      "content": "# Illustrative only: requires a real base model and pip install transformers peft\ndataset_jsonl = r'''\n{\"instruction\": \"Summarize this support ticket in one sentence.\", \"input\": \"My invoice was charged twice on March 3 and I need a refund.\", \"output\": \"The customer was charged twice and wants a refund.\"}\n{\"instruction\": \"Turn this note into a polite reply.\", \"input\": \"Send the report by Friday.\", \"output\": \"Could you please send the report by Friday?\"}\n{\"instruction\": \"Rewrite this sentence in plain English.\", \"input\": \"Utilize the aforementioned instrument.\", \"output\": \"Use the tool mentioned above.\"}\n'''\n\nfrom peft import LoraConfig, get_peft_model\nfrom transformers import AutoModelForCausalLM\n\nmodel = AutoModelForCausalLM.from_pretrained(\"your-base-model-name\")\n\nconfig = LoraConfig(\n    r=8,                              # rank of the low-rank update\n    lora_alpha=16,                    # scaling factor, often 2 times r\n    lora_dropout=0.05,\n    target_modules=[\"q_proj\", \"v_proj\"],\n    task_type=\"CAUSAL_LM\",\n)\nmodel = get_peft_model(model, config)\nmodel.print_trainable_parameters()  # shows a tiny trainable percentage"
+    },
+    "result": "Each line in `dataset_jsonl` is one valid training example. The first line pairs a rough ticket with a clean one-sentence summary. The second turns an order into a polite request. The third simplifies formal wording. A training script would write these lines to a `.jsonl` file, load them, apply the model's chat template and compute loss only on the output tokens. The LoRA configuration keeps the base model frozen and adds small trainable matrices to the query and value projections. With rank 8, `print_trainable_parameters` typically reports that well under 1% of parameters are trainable, so the adapter file is small and easy to store. The numbers are illustrative because they depend on the base model's size and on which layers you adapt. After training, you would evaluate on held-out examples and compare against a prompted version of the same base model before deciding whether to deploy the adapter."
+  },
+  "exercise": {
+    "prompt": "Part 1: For each situation, choose prompting, RAG or fine-tuning, and explain why in one sentence.\nA) A support team wants answers that always use the latest policy pages and cite them.\nB) A company wants every customer reply in its strict tone and short template, and it has 10,000 good past replies.\nC) A student wants a quick summary of one article.\nD) A clinic wants small models to sort lab notes into 20 fixed categories, with 5,000 labeled examples.\n\nPart 2: Write three JSONL examples for a task that turns a customer message into a one-line summary. Use the fields instruction, input and output.",
+    "starterCode": {
+      "language": "text",
+      "content": "Part 1 answers:\nA) ? because ...\nB) ? because ...\nC) ? because ...\nD) ? because ...\n\nPart 2 JSONL (one object per line, no trailing commas):\n{\"instruction\": \"Summarize the customer message in one line.\", \"input\": \"...\", \"output\": \"...\"}\n{\"instruction\": \"...\", \"input\": \"...\", \"output\": \"...\"}\n{\"instruction\": \"...\", \"input\": \"...\", \"output\": \"...\"}"
+    },
+    "hints": [
+      "RAG is best when answers must reflect documents that change often and need citations, because retrieval can fetch fresh text at request time.",
+      "Fine-tuning fits repeated tasks with lots of examples, especially when you want a consistent style, strict format or cheap small model for classification.",
+      "For a single quick task like summarizing one article, a prompt with the text pasted in is the fastest and cheapest option.",
+      "For Part 2, keep the JSON valid: double quotes around keys and values, one object per line, and no comma between lines."
+    ],
+    "solution": "Part 1:\nA) RAG: the policies change and answers must cite the current pages, so retrieval should fetch them at request time.\nB) Fine-tuning: there are many good examples and the goal is a consistent tone and strict template across many replies.\nC) Prompting: it is a single, quick task, so a clear prompt with the article text is the fastest choice.\nD) Fine-tuning: it is a repeated classification task with 5,000 labeled examples, where a small tuned model can be cheap and consistent.\n\nPart 2: Example JSONL lines:\n\n```json\n{\"instruction\": \"Summarize the customer message in one line.\", \"input\": \"My order arrived two days late and the box was damaged.\", \"output\": \"The customer reports a late, damaged delivery.\"}\n{\"instruction\": \"Summarize the customer message in one line.\", \"input\": \"I cannot log in because my password reset email never arrives.\", \"output\": \"The customer cannot reset their password.\"}\n{\"instruction\": \"Summarize the customer message in one line.\", \"input\": \"Please cancel the subscription on my account.\", \"output\": \"The customer wants to cancel their subscription.\"}\n```\n\nEach line is a separate JSON object with the same three fields. In a real project you would write hundreds or thousands of these, split them into training and validation sets, and check that no example appears in both."
+  },
+  "mistakes": [
+    "Fine-tuning to teach a model fresh or changing facts. Retrieval is better for facts that change, because the source can be updated and cited.",
+    "Using a small, noisy or inconsistent dataset. The model learns the noise, so quality and consistent formatting matter more than size.",
+    "Evaluating on the same examples used for training. Only held-out examples show whether the model learned a pattern instead of memorizing answers.",
+    "Using a large learning rate or too many epochs. The model may overfit the small dataset and lose general skills, a problem called catastrophic forgetting.",
+    "Skipping a baseline. Without comparing against a strong prompt on the same base model, you cannot tell whether fine-tuning actually helped.",
+    "Sharing training data carelessly. Datasets can contain private information or copyrighted material, so review and remove sensitive content before training.",
+    "Assuming an adapter that worked on one base model works on another. LoRA adapters are tied to the base model and layer names they were trained with."
+  ],
+  "diagram": "flowchart TD\n  A[Write a strong prompt baseline] --> B{Need fresh facts or sources?}\n  B -->|Yes| C[Add retrieval with RAG]\n  B -->|No| D{Is a prompt good enough?}\n  C --> D\n  D -->|Yes| E[Ship with prompt and retrieval]\n  D -->|No| F[Collect and clean instruction-response examples]\n  F --> G[Split into training and test sets]\n  G --> H[Fine-tune with full tuning or LoRA]\n  H --> I[Evaluate on held-out test set]\n  I --> J{Better than the baseline?}\n  J -->|No| K[Adjust data, settings or return to prompting]\n  K --> F\n  J -->|Yes| L[Deploy and monitor]",
+  "diagramCaption": "Choose the simplest tool first. Add retrieval for fresh facts, fine-tune only when a prompted baseline is not enough, and always evaluate against that baseline.",
+  "visualSteps": [
+    {
+      "title": "Prompting, RAG or fine-tuning",
+      "description": "Prompting is fastest for one-off tasks. RAG adds current documents and citations. Fine-tuning changes model behavior with many good examples.",
+      "diagram": "flowchart TD\n  A[Need a task done] --> B{Quick or one-off task?}\n  B -->|Yes| C[Use a clear prompt with examples]\n  B -->|No| D{Answers depend on changing documents?}\n  D -->|Yes| E[Use RAG to fetch and cite documents]\n  D -->|No| F{Need consistent style or format at scale?}\n  F -->|Yes| G[Fine-tune with instruction-response data]\n  F -->|No| C"
+    },
+    {
+      "title": "What LoRA trains",
+      "description": "The base model weights stay frozen. Two small matrices are added to selected layers, and only those matrices receive gradient updates.",
+      "diagram": "flowchart LR\n  A[Input vector] --> B[Frozen base weight W]\n  A --> C[Small matrix A]\n  C --> D[Small matrix B]\n  B --> E[Add results]\n  D --> E\n  E --> F[Output vector]\n  G[Trainable: A and B only] --> C\n  G --> D"
+    },
+    {
+      "title": "The fine-tuning loop",
+      "description": "Clean data, split train and test, train a small number of epochs, then evaluate against the prompted baseline. Repeat only if the numbers show a real gain.",
+      "diagram": "flowchart TD\n  A[Collect instruction-response pairs] --> B[Clean, deduplicate and split]\n  B --> C[Train full model or LoRA adapter]\n  C --> D[Watch validation loss and metrics]\n  D --> E{Validation improving?}\n  E -->|No| F[Stop early and keep best checkpoint]\n  E -->|Yes| C\n  F --> G[Test on held-out set versus baseline]\n  G --> H{Real improvement?}\n  H -->|Yes| I[Deploy adapter and monitor]\n  H -->|No| J[Improve data or keep prompting]"
+    }
+  ],
+  "glossary": [
+    { "term": "Fine-tuning", "definition": "Continuing the training of a pretrained model on a smaller task-specific dataset so its weights adapt to that task." },
+    { "term": "Pretrained model", "definition": "A model that has already learned general patterns from large amounts of data before any task-specific training." },
+    { "term": "Supervised fine-tuning", "definition": "Fine-tuning on labeled examples, usually instruction and desired response pairs, where the correct output is known." },
+    { "term": "Instruction-response pair", "definition": "A training example made of an instruction, optional input and the response the model should learn to produce." },
+    { "term": "JSONL", "definition": "A text format with one valid JSON object per line, commonly used to store fine-tuning examples." },
+    { "term": "Epoch", "definition": "One complete pass through all the examples in the training dataset during a training run." },
+    { "term": "Learning rate", "definition": "A setting that controls the size of each weight update during training. Smaller values make slower, gentler changes." },
+    { "term": "Overfitting", "definition": "When a model memorizes its training examples and performs worse on new, unseen examples." },
+    { "term": "Catastrophic forgetting", "definition": "When fine-tuning narrows a model so much that it loses general skills or knowledge it had before." },
+    { "term": "Validation set", "definition": "Examples kept out of training and used to check progress and choose settings during development." },
+    { "term": "Parameter-efficient fine-tuning", "definition": "Fine-tuning methods that train only a small subset of parameters or small added modules instead of the whole model." },
+    { "term": "LoRA", "definition": "Low-Rank Adaptation, a PEFT method that freezes the base model and trains two small matrices added to selected layers." },
+    { "term": "Adapter", "definition": "A small set of trained weights, such as a LoRA file, that is loaded on top of a frozen base model to add a task skill." },
+    { "term": "Retrieval-augmented generation", "definition": "A method that searches a document collection at request time and puts the relevant text into the prompt so answers can use fresh sources." }
+  ],
+  "resources": [
+    { "title": "Hugging Face PEFT documentation", "url": "https://huggingface.co/docs/peft/index", "type": "docs", "note": "Official guide to parameter-efficient fine-tuning, including LoRA configs and examples you can run." },
+    { "title": "LoRA: Low-Rank Adaptation of Large Language Models", "url": "https://arxiv.org/abs/2106.09685", "type": "paper", "note": "The original LoRA paper that explains the low-rank idea, memory savings and results." },
+    { "title": "Hugging Face Transformers: Fine-tuning", "url": "https://huggingface.co/docs/transformers/training", "type": "docs", "note": "A practical walkthrough of training and evaluating models with the Trainer and datasets libraries." },
+    { "title": "Hugging Face TRL documentation", "url": "https://huggingface.co/docs/trl/index", "type": "docs", "note": "Tools for supervised fine-tuning and preference tuning of language models, with clear examples." },
+    { "title": "OpenAI: Fine-tuning guide", "url": "https://platform.openai.com/docs/guides/fine-tuning", "type": "docs", "note": "A clear explanation of when to fine-tune, dataset formats and best practices from a provider." },
+    { "title": "Hugging Face LLM Course: Fine-tuning", "url": "https://huggingface.co/learn/llm-course/chapter3/1", "type": "course", "note": "A step-by-step chapter that walks through preparing data and training a model with the Trainer API." }
+  ],
+  "prerequisites": ["llms"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is fine-tuning a language model?",
+      "choices": ["Training a new tokenizer from scratch", "Writing a longer prompt", "Continuing training a pretrained model on a smaller task dataset", "Deleting parameters from a model"],
+      "answer": 2,
+      "explanation": "Fine-tuning starts from a pretrained model and continues training on task-specific examples, so the weights adapt to the new task."
+    },
+    {
+      "id": "q2",
+      "question": "A company needs answers that always use the latest product prices and cite the source pages. Which approach fits best?",
+      "choices": ["Retrieval-augmented generation with up-to-date documents", "Fine-tuning once on last year's price list", "Prompting the model with no data", "Increasing temperature"],
+      "answer": 0,
+      "explanation": "Prices change, so retrieval should fetch the current pages at request time. Fine-tuning bakes old prices into the weights and cannot cite sources reliably."
+    },
+    {
+      "id": "q3",
+      "question": "How is a typical supervised fine-tuning dataset stored in JSONL format?",
+      "choices": ["All examples on one line separated by commas", "One JSON object per line, often with instruction, input and output fields", "As a single image file", "As a Python class definition"],
+      "answer": 1,
+      "explanation": "JSONL stores one valid JSON object per line. Each object usually holds the instruction, an optional input and the desired output."
+    },
+    {
+      "id": "q4",
+      "question": "Which is more important for a small fine-tuning dataset?",
+      "choices": ["Making every example as long as possible", "Having exactly one example", "Removing all validation data", "High quality, consistent and relevant examples"],
+      "answer": 3,
+      "explanation": "Small datasets are sensitive to noise. Correct, consistent examples that match real use teach a clearer pattern than many noisy examples."
+    },
+    {
+      "id": "q5",
+      "question": "During fine-tuning, training loss keeps falling but validation loss starts rising. What is happening?",
+      "choices": ["The model is underfitting", "The learning rate is negative", "The model is overfitting the training examples", "The tokenizer is broken"],
+      "answer": 2,
+      "explanation": "Falling training loss with rising validation loss is the classic sign of overfitting. The model is memorizing training examples instead of generalizing."
+    },
+    {
+      "id": "q6",
+      "question": "What does LoRA do during fine-tuning?",
+      "choices": ["Freezes the base model weights and trains small low-rank adapter matrices", "Retrains every weight in the model", "Removes the attention layers", "Changes the vocabulary size"],
+      "answer": 0,
+      "explanation": "LoRA keeps the original weights frozen and adds small trainable matrices to selected layers, which greatly reduces the number of trained parameters."
+    },
+    {
+      "id": "q7",
+      "question": "Why do people use parameter-efficient tuning such as LoRA?",
+      "choices": ["It guarantees better facts than retrieval", "It trains far fewer parameters, saving memory and storage", "It removes the need for any training data", "It makes the context window unlimited"],
+      "answer": 1,
+      "explanation": "PEFT methods train only small parts or adapters of the model, so training needs less memory and each task produces a small file."
+    },
+    {
+      "id": "q8",
+      "question": "What is catastrophic forgetting?",
+      "choices": ["Saving the wrong checkpoint", "Forgetting to shuffle the dataset", "A bug in the tokenizer", "When fine-tuning makes the model lose general skills it learned during pretraining"],
+      "answer": 3,
+      "explanation": "Catastrophic forgetting means the model becomes worse at general or earlier skills after being tuned hard on a narrow task."
+    },
+    {
+      "id": "q9",
+      "question": "What is one epoch in fine-tuning?",
+      "choices": ["One model parameter", "One line of a JSONL file", "One full pass through the training dataset", "One user prompt"],
+      "answer": 2,
+      "explanation": "An epoch is one complete pass over the training examples. Fine-tuning usually runs only a few epochs to avoid overfitting."
+    },
+    {
+      "id": "q10",
+      "question": "Which test gives the clearest picture of a fine-tuned model's quality?",
+      "choices": ["Training loss on the fine-tuning set", "File size of the adapter", "Number of epochs run", "Accuracy on a held-out test set compared with the original prompted model"],
+      "answer": 3,
+      "explanation": "Quality means better performance on unseen examples than the baseline. Training loss and model size do not show whether the model generalizes."
+    },
+    {
+      "id": "q11",
+      "question": "How do fine-tuning learning rates usually compare with pretraining learning rates?",
+      "choices": ["They are usually much larger", "They are usually smaller because the model already knows language", "They must always be zero", "Learning rates are not used in fine-tuning"],
+      "answer": 1,
+      "explanation": "Fine-tuning uses gentler updates because the pretrained weights are already useful. A too-large learning rate can destroy general abilities."
+    },
+    {
+      "id": "q12",
+      "question": "What does a supervised fine-tuning example usually contain?",
+      "choices": ["An instruction, optional input and the desired output", "Only a random sentence with no target", "The model's source code", "A list of learning rates"],
+      "answer": 0,
+      "explanation": "Supervised examples show the model an instruction, often some input, and the response it should learn to produce for that combination."
+    }
+  ]
+}

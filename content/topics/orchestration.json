@@ -1,0 +1,197 @@
+{
+  "slug": "orchestration",
+  "title": "Multi-Agent Orchestration",
+  "area": "agents-tools",
+  "level": "advanced",
+  "minutes": 55,
+  "summary": "Learn how to coordinate several agents with patterns like supervisor, pipeline and fan-out, how to share state and isolate context, and how to control loops, budgets, tracing, approvals and evaluation.",
+  "whyItMatters": [
+    "A single agent with one context window and one set of tools can go a long way. But many real jobs have natural parts that pull in different directions. One part needs to read many long sources, another needs to write code, another needs to check the result against a policy, and a person needs to make the final call. **Multi-agent orchestration** is the practice of coordinating several agents or roles to get a job done. The coordinator is usually called the **orchestrator** or **supervisor**. It splits work into small clear tasks, sends each task to a worker and decides what to do with the answers.",
+    "There are good reasons to split work across agents. **Specialization** lets each agent have a focused prompt, a small tool list and a narrow context. **Parallel work** lets independent parts run at the same time. **Separation of concerns** keeps risky or noisy work, such as reading untrusted web pages, away from actions like sending email or editing files. **Independent review** adds a second pair of eyes: a critic agent that did not write the draft is less likely to repeat the writer's mistake. These benefits are real, and so are the costs.",
+    "The trap is that adding agents feels productive while often making a system slower, more expensive and less reliable. Every extra agent adds another model call, another place where errors can enter and another way for two parts to disagree. Coordination code can loop, wait forever or pass a bad answer down the line. This lesson covers the common patterns, the state and context questions, the failure modes and the controls, so you can choose a multi-agent design only when it truly helps and keep it under control."
+  ],
+  "simple": [
+    "**Orchestration** means deciding who does what, in which order, and how the results are combined. In a multi-agent system, an **orchestrator** is the agent or piece of code that owns the plan. It breaks the goal into tasks, sends each task to a **worker agent**, collects the results and decides when the job is finished. Workers usually do not talk to the user directly. They receive a focused task, use their own tools and return a short structured result. Keeping that contract simple makes the whole system easier to test and debug.",
+    "Several patterns appear again and again. A **supervisor** splits tasks across workers and merges their output. A **hierarchical team** adds a layer: a lead supervisor manages sub-supervisors, each with their own workers, which helps when the map of tasks is large. A **sequential pipeline** passes the output of one agent to the next, such as research, then outline, then draft, then edit. **Parallel fan-out and fan-in** sends one task to several workers at once and merges their answers. **Routing or handoffs** let a first agent send the request to the right specialist. A **critic or debate** pattern has one or more agents review an answer and challenge weak claims before it is accepted.",
+    "Agents need a way to share information. The simplest method is **message passing**: the orchestrator calls a worker with a task and receives a message back. A richer option is **shared state**, a structured record of the goal, the plan, findings, decisions and open questions that every step can read and update. The **blackboard** idea is an old version of this: agents read and write notes on a shared board instead of talking to each other directly. Shared state keeps everyone on the same page, but it can grow messy, so give it a clear schema, record who wrote what and avoid letting every worker rewrite everything. Most systems combine the two: workers get a message with just the state they need, and the orchestrator writes the result back.",
+    "**Context isolation** is one of the strongest reasons to use more than one agent. Each worker gets a fresh, small context with only the instructions, files or notes it needs. The researcher might read ten long pages; the writer only needs the five-line summary of what mattered. This keeps long tool output from crowding the writer's window and keeps the worker focused. Summaries must be written carefully, because a detail dropped at the handoff is gone for good. A good habit is to pass structured facts, such as file paths, numbers, source links and decisions, alongside a short summary. When a conversation grows, summarize older history instead of copying all of it into every step.",
+    "More agents are not always better. A dependable rule is to start with the simplest thing that works: one prompt, one agent or a fixed workflow written in ordinary code. A fixed workflow is predictable, cheap and easy to test, and for many tasks it beats an open-ended team of agents. Add a second agent only when you can name the benefit, such as a truly independent reviewer or a step that can run in parallel, and when an evaluation shows it improves results enough to pay for the extra cost and latency. Practitioner write-ups make this point forcefully: vague handoffs and duplicated context often make multi-agent systems perform worse, not better.",
+    "Multi-agent systems bring their own failure modes. Agents can fall into **infinite loops**, passing work back and forth forever. **Cost blow-up** happens fast when each round calls several models. **Error propagation** means one wrong fact or failed step travels downstream and gets polished into a confident wrong answer. Workers can give **conflicting answers**, a worker can hang and cause a **timeout**, and two agents can wait on each other in a **deadlock**. The fixes are engineering, not model choice: hard budgets for steps, tokens and time, clear stopping conditions, timeouts, a limit on review rounds, a fallback when a worker fails, logs and **traces** that show every handoff, and human approval for risky actions. Frameworks such as LangGraph, CrewAI, AutoGen and the OpenAI Agents SDK offer building blocks, and the A2A protocol aims to let agents from different systems talk to each other. They can save time, but none replaces good design. Evaluate the whole system on task success, cost, latency and the quality of the steps taken."
+  ],
+  "deep": [
+    "### The core orchestration patterns\n\nIn a **supervisor and worker** pattern, one coordinator holds the goal, keeps the plan and calls workers one at a time or in parallel. Workers return compact results and do not see the whole conversation. This is the simplest pattern to reason about and the best default. A **hierarchical team** repeats the same idea at two levels: a top supervisor assigns whole sub-goals to team leads, and each lead manages its own workers. It can handle large jobs, but every extra layer adds latency, cost and places for information to be lost, so use it only when the task naturally splits into big independent areas.\n\nA **sequential pipeline** is really a fixed workflow with a model call at each stage. It is easy to test and easy to trace, as long as the stages are truly independent and each one gets a clear contract. **Parallel fan-out and fan-in** sends the same input to several workers, such as three reviewers or three search strategies, then merges their outputs with rules or a summarizer. It cuts wall-clock time and invites diverse opinions, but it multiplies cost and needs a real merge step. **Routing** is a small classifier or model call that sends each request to the right specialist or handoff. **Critic and debate** patterns add a review loop: a critic checks facts, style or safety and either approves the answer or sends it back with specific feedback. Cap the number of review rounds so the loop cannot run forever.",
+    "### Shared state, messages and the blackboard\n\nMessage passing keeps agents loosely coupled. The orchestrator owns the state and sends each worker only the slice it needs, then reads a structured reply. Shared state goes further: a single record holds the goal, plan, findings, artifacts, decisions and open questions, and every step can read or update it. Storing that record in a database or file makes runs resumable and easy to inspect. In the classic **blackboard** architecture, independent agents watch a shared board, add partial solutions and react to changes until the problem is solved. Modern agent teams rarely need full blackboard behavior, but the idea explains why a single explicit workspace often beats agents chatting to each other.\n\nShared state needs a schema, owners and rules. Decide which keys exist, who may write them and what a valid update looks like. Record the author and time of each change so you can see where a wrong value came from. When two workers return conflicting facts, do not let the last write win silently. Either keep both with their sources and let a verifier or a person choose, or send the conflict back to a worker with the disagreement stated. Keep large raw outputs out of the shared record and store them as files or references with short summaries. Stale state is another hazard: a note written for an earlier plan can mislead later steps, so mark notes with the task or round they belong to and clear them when the plan changes.",
+    "### Context isolation and summarization\n\nEach worker should start with a fresh context window that holds only what its job needs: a short role prompt, the task, the relevant slice of state, a few examples or rules and the tools it may use. This is the practical meaning of context isolation. The researcher who read ten long pages returns a structured note with key facts, numbers, links and unresolved questions. The writer receives that note, not the ten pages. The result is lower token use, less distraction and a smaller attack surface, because untrusted text stays with the worker that is allowed to read it.\n\nHandoffs are where information quietly disappears. Ask workers for structured outputs and check them before passing them on: required fields present, sources attached, numbers in range. Keep exact names, paths, ids and totals instead of vague paraphrases. When a worker's own history grows long, summarize older turns into a short note with the goal, decisions, artifacts and errors, then continue with recent turns in full. Summaries are lossy and can even introduce small mistakes, so never summarize away the only copy of a fact you still need. Store the full transcript in the trace for debugging, and keep the summary clearly marked so later steps know it is a compressed view. Finally, give each worker a token limit and tell it what to do when the limit is near: return partial findings rather than rambling.",
+    "### More agents is not always better\n\nIt is easy to assume that more agents mean more intelligence. In practice, each extra agent adds cost, latency, new prompts to maintain and new ways for the system to fail. The popular guidance from Anthropic's engineering team is to start with the simplest solution and add complexity only when needed. Cognition, the team behind a coding agent, argued that many multi-agent setups fail because workers make local decisions without enough shared context and their actions do not fit together. Those warnings do not mean multi-agent design is wrong. They mean the decision should be made with evidence.\n\nAsk what a second agent buys that a single agent or a fixed workflow cannot. True context isolation for a noisy sub-task is a real benefit. A fresh reviewer that never saw the draft being written is a real benefit. Running three independent searches in parallel is a real benefit. Adding an extra agent just to look more advanced is not. The test is an evaluation: compare the single-agent or fixed-workflow version against the multi-agent version on the same task set. Track task success, cost, latency and the rate of unsafe actions. If the simpler version matches the quality, ship the simpler version. If the team version wins, keep it and budget for its overhead.",
+    "### Coordination failure modes and limits\n\nMulti-agent systems fail in patterns you can list and guard against. **Infinite loops** appear when a critic keeps rejecting or two agents keep handing work back and forth. A hard cap on rounds, per-agent step limits and a loop detector on repeated identical calls stop this. **Cost blow-up** comes from many model calls per round and is controlled by a token and money budget enforced in code before each call. **Error propagation** multiplies mistakes: if each step is right only 95 percent of the time, a ten-step chain is fully correct only about 60 percent of the time. Add verification checks between stages and keep sharing of unverified claims limited. **Conflicting answers** need a stated resolution rule, such as a verifier agent, majority vote or human decision. **Timeouts** protect against a slow or stuck worker; every call gets a deadline and a fallback. **Deadlocks** happen when two agents wait on each other, which is one more reason to prefer a single orchestrator that owns all scheduling instead of agents calling each other in cycles.\n\nBudgets and stopping conditions belong in the orchestrator, not in polite requests to the model. Put limits on total steps, rounds of review, tokens, wall-clock time and money. Decide what happens when a limit is reached: return the best draft so far with a warning, escalate to a human or fail clearly. Make risky actions idempotent or gated, so a retry cannot send the same email twice. Track per-worker retries and stop retrying a worker whose errors repeat. A run should always end in one of a small set of clear states: success, stopped by budget, cancelled by a person or failed with a reason.",
+    "### Observability, guardrails and evaluation\n\nIf a multi-agent run goes wrong, the first question is always which agent did what, and why. Record a **trace** for every run with one id per task. Each event notes the step number, agent name, model and prompt version, a summary of inputs and outputs, tool calls, token counts, cost, latency and the reason for each handoff or stop. Redact secrets and personal data. With good traces you can replay a run, find the exact step where a wrong fact entered and see whether the orchestrator or a worker caused the failure. Open listening channels for human approval on risky actions: a worker proposes, the orchestrator checks policy and a person approves anything that sends, deletes or pays. Keep each worker least-privilege, giving it only the tools its task needs.\n\nTools and protocols change quickly, so treat them as neutral options. LangGraph models state graphs and checkpoints, CrewAI organizes role-based crews and tasks, AutoGen focuses on multi-agent conversations, and the OpenAI Agents SDK provides agents, handoffs and tracing. The A2A protocol is an open effort for agents built on different systems to discover each other and exchange tasks. Each can save engineering time, and each brings its own concepts to learn. None of them removes the need for budgets, tracing and evaluation, and mixing several adds integration work. Evaluate the finished system on a realistic task set: measure task success against a clear definition, total cost and tokens, end-to-end latency, safety violations and **trajectory** quality, meaning whether the sequence of steps was sensible, minimal and well ordered. Start with a single agent or fixed workflow, add orchestration only when the numbers justify it, and keep the simplest design that meets the bar."
+  ],
+  "workedExample": {
+    "title": "A tiny pure-Python orchestrator with budgets",
+    "scenario": "You want to see the core of a multi-agent orchestrator without any API key. One mock researcher agent gathers notes and one mock writer agent turns them into a draft. An orchestrator class runs each sub-agent as a step, counts steps and tokens, records a trace and stops with a clear reason if a limit is reached.",
+    "steps": [
+      "Define the two mock sub-agents: researcher returns notes plus a token count, and writer turns notes into one draft string.",
+      "Create an Orchestrator class that stores limits for steps and tokens, current totals and an empty trace list.",
+      "Add a run_agent method that checks the step and token limits before calling a worker, then updates the totals and trace.",
+      "Write a run function that calls the researcher, passes only its notes to the writer and returns either success or a stopped result.",
+      "Run the script and read the printed status, draft and trace to confirm two steps and 260 tokens were used."
+    ],
+    "code": {
+      "language": "python",
+      "content": "MAX_STEPS = 6\nTOKEN_BUDGET = 500\n\ndef researcher(topic):\n    return {\n        'agent': 'researcher',\n        'tokens': 120,\n        'notes': [topic + ' needs a clear owner.', 'Workers get only the context they need.'],\n    }\n\ndef writer(notes):\n    return {'agent': 'writer', 'tokens': 140, 'draft': ' | '.join(notes)}\n\nclass Orchestrator:\n    def __init__(self, max_steps=MAX_STEPS, token_budget=TOKEN_BUDGET):\n        self.max_steps = max_steps\n        self.token_budget = token_budget\n        self.steps = 0\n        self.tokens = 0\n        self.trace = []\n\n    def run_agent(self, name, fn, *args):\n        if self.steps >= self.max_steps:\n            raise RuntimeError('step budget exhausted')\n        if self.tokens >= self.token_budget:\n            raise RuntimeError('token budget exhausted')\n        self.steps += 1\n        result = fn(*args)\n        used = result.get('tokens', 0)\n        self.tokens += used\n        self.trace.append({'step': self.steps, 'agent': name, 'tokens': used})\n        return result\n\ndef run(task):\n    orch = Orchestrator()\n    try:\n        findings = orch.run_agent('researcher', researcher, task)\n        article = orch.run_agent('writer', writer, findings['notes'])\n        return {\n            'status': 'ok',\n            'draft': article['draft'],\n            'steps': orch.steps,\n            'tokens': orch.tokens,\n            'trace': orch.trace,\n        }\n    except RuntimeError as exc:\n        return {\n            'status': 'stopped',\n            'reason': str(exc),\n            'steps': orch.steps,\n            'tokens': orch.tokens,\n            'trace': orch.trace,\n        }\n\nout = run('context isolation')\nprint(out['status'], out['steps'], out['tokens'])\nprint(out['draft'])\nprint(out['trace'])"
+    },
+    "result": "The first printed line is `ok 2 260`: the run finished normally after two sub-agent steps and used 260 tokens. The second line is the draft, `context isolation needs a clear owner. | Workers get only the context they need.`, which shows that the writer received only the researcher's notes, not the researcher's whole prompt or history. The third line is the trace: one event for the researcher at step 1 using 120 tokens, and one event for the writer at step 2 using 140 tokens. If you lower `TOKEN_BUDGET` to 200, the second call raises RuntimeError before the writer starts, and run returns status stopped with reason 'token budget exhausted' after only the researcher step. That is the whole idea of orchestration limits: the program, not the model, enforces them. In a real system each mock function would call a model with its own small prompt, while the step checks, budget accounting, trace and stop reasons would stay in the orchestrator where you can test them."
+  },
+  "exercise": {
+    "prompt": "A team wants a parallel review step for drafts. Two mock reviewers each read a draft; one of them raises an error. Part 1: name the orchestration pattern and trace what happens with the starter code. Part 2: add error handling so a failing worker records an error event in the trace and returns an empty issue list instead of crashing. Part 3: add a token budget so the loop records a skipped event and stops calling workers once the budget is reached. Run it once with budget 250 and once with budget 100, and explain the difference.",
+    "starterCode": {
+      "language": "python",
+      "content": "BUDGET = 100\n\ndef reviewer_a(text):\n    return {\"tokens\": 120, \"issues\": [\"Shorten the intro.\"]}\n\ndef reviewer_b(text):\n    raise RuntimeError(\"reviewer_b unavailable\")\n\ndef fan_out(text, workers, budget=BUDGET):\n    tokens = 0\n    trace = []\n    for name, fn in workers:\n        # TODO: if tokens >= budget, record skipped and continue\n        # TODO: wrap fn(text) in try/except and record ok or error\n        result = fn(text)\n        tokens += result[\"tokens\"]\n        trace.append({\"agent\": name, \"status\": \"ok\", \"issues\": result[\"issues\"]})\n    return {\"tokens\": tokens, \"trace\": trace}\n\nworkers = [(\"reviewer_a\", reviewer_a), (\"reviewer_b\", reviewer_b)]\nprint(fan_out(\"Draft text\", workers))\n"
+    },
+    "hints": [
+      "This is a parallel fan-out and fan-in pattern: one draft goes to two independent reviewers and their issue lists are merged back into one result.",
+      "In the starter code reviewer_a succeeds, then reviewer_b raises an error that nothing catches, so fan_out crashes before printing anything.",
+      "Put the budget check at the top of the loop. If tokens is already at or above budget, append an event with status skipped and continue to the next worker.",
+      "Wrap fn(text) in try/except Exception and append an event with status error and the message. With budget 250 both workers are attempted, so you see one ok and one error. With budget 100 reviewer_b is skipped because reviewer_a already used 120 tokens."
+    ],
+    "solution": "Part 1: this is a parallel fan-out and fan-in pattern. One draft is sent to two independent reviewers at the same time and their issue lists are merged into one result. In the starter code, reviewer_a returns one issue and consumes 120 tokens. Then reviewer_b raises RuntimeError, no code catches it, and the whole fan_out call stops with an exception, so the work done by reviewer_a is lost. A failing worker should not destroy the other workers' results.\n\nPart 2 and Part 3: check the budget at the top of each loop iteration. If the tokens already spent reach the budget, record a skipped event and move on without calling the worker. Otherwise run the worker inside try/except. On success, add its tokens and record an ok event with its issues. On failure, record an error event with the message and no issues. With budget 250, reviewer_a returns one issue and reviewer_b is attempted and fails, giving one ok event and one error event while tokens stay at 120. With budget 100, reviewer_a runs first and uses 120 tokens, then the next iteration sees 120 >= 100 and skips reviewer_b. A real orchestrator would also estimate a worker's cost before calling it and might return partial results with a warning.\n\n```python\nBUDGET = 100\n\ndef reviewer_a(text):\n    return {\"tokens\": 120, \"issues\": [\"Shorten the intro.\"]}\n\ndef reviewer_b(text):\n    raise RuntimeError(\"reviewer_b unavailable\")\n\ndef fan_out(text, workers, budget=BUDGET):\n    tokens = 0\n    trace = []\n    issues = []\n    for name, fn in workers:\n        if tokens >= budget:\n            trace.append({\"agent\": name, \"status\": \"skipped\", \"reason\": \"budget\"})\n            continue\n        try:\n            result = fn(text)\n        except Exception as exc:\n            trace.append({\"agent\": name, \"status\": \"error\", \"error\": str(exc)})\n            continue\n        tokens += result.get(\"tokens\", 0)\n        issues.extend(result.get(\"issues\", []))\n        trace.append({\"agent\": name, \"status\": \"ok\", \"issues\": result.get(\"issues\", [])})\n    return {\"tokens\": tokens, \"issues\": issues, \"trace\": trace}\n\nworkers = [(\"reviewer_a\", reviewer_a), (\"reviewer_b\", reviewer_b)]\nprint(fan_out(\"Draft text\", workers, budget=250))\nprint(fan_out(\"Draft text\", workers, budget=100))\n```"
+  },
+  "mistakes": [
+    "Adding more agents before testing whether one agent or a fixed workflow already meets the quality bar, paying extra cost and latency for no measured gain.",
+    "Handing workers the entire conversation history and every tool instead of a small focused task, which wastes tokens and lets irrelevant or untrusted text distract them.",
+    "Leaving step, round, token, time and money limits to the model's good behavior instead of enforcing them in orchestrator code with clear stopping reasons.",
+    "Letting workers call each other in cycles or letting a critic reject forever without a cap on review rounds, which causes loops and deadlocks.",
+    "Passing vague summaries between agents so that ids, numbers, file paths or source links disappear and errors turn into confident wrong answers.",
+    "Skipping traces, so nobody can tell which agent introduced a wrong fact, where cost went or why a run stopped.",
+    "Giving every worker broad write or send tools and no human approval for destructive actions, instead of least-privilege tools and approval gates."
+  ],
+  "diagram": "flowchart TD\n  U[User goal] --> O[Orchestrator]\n  O --> P[Split into tasks and configure budgets]\n  P --> A[Worker A: research]\n  P --> B[Worker B: analysis]\n  A --> S[Shared state and trace]\n  B --> S\n  S --> C[Critic reviews combined draft]\n  C -->|needs work and rounds left| O\n  C -->|approved| F[Final answer]\n  O --> L[Step and token limits]\n  L -->|limit reached| E[Stop with clear reason]\n  S --> T[Trace: handoffs, tokens, errors]",
+  "diagramCaption": "A supervisor orchestrator splits the goal into worker tasks, merges results through shared state, sends the draft to a critic with a round limit, and stops with a clear reason when a budget is reached.",
+  "visualSteps": [
+    {
+      "title": "Supervisor and workers",
+      "description": "One supervisor holds the goal and plan while worker agents each get a focused task. Workers return compact results to the supervisor instead of talking directly to the user.",
+      "diagram": "flowchart TD\n  G[Goal from user] --> S[Supervisor]\n  S --> A[Worker A: research]\n  S --> B[Worker B: analysis]\n  S --> C[Worker C: writing]\n  A --> S\n  B --> S\n  C --> S\n  S --> F[Final answer to user]"
+    },
+    {
+      "title": "Pipeline versus fan-out and fan-in",
+      "description": "A pipeline passes work through fixed stages in order. A fan-out sends one task to several workers at once and a merge step combines their answers before the orchestrator continues.",
+      "diagram": "flowchart LR\n  subgraph Pipeline\n    P1[Research] --> P2[Outline]\n    P2 --> P3[Draft]\n    P3 --> P4[Edit]\n  end\n  subgraph Fan out and fan in\n    F1[Split task] --> F2[Worker 1]\n    F1 --> F3[Worker 2]\n    F1 --> F4[Worker 3]\n    F2 --> F5[Merge results]\n    F3 --> F5\n    F4 --> F5\n  end"
+    },
+    {
+      "title": "Budgets and stopping conditions",
+      "description": "Every step checks budgets before a worker is called. Errors are recorded, and the run always ends in a clear state such as success, stopped by budget or cancelled by a person.",
+      "diagram": "flowchart TD\n  A[Orchestrator next step] --> B{Within step and token budget?}\n  B -->|No| S[Stop and report reason]\n  B -->|Yes| C[Call next worker]\n  C --> D{Worker succeeded?}\n  D -->|No| E[Record error and retry or fall back]\n  D -->|Yes| F[Update shared state and trace]\n  E --> B\n  F --> G{Goal reached?}\n  G -->|No| A\n  G -->|Yes| H[Return answer with cost summary]"
+    }
+  ],
+  "glossary": [
+    { "term": "Orchestration", "definition": "Deciding which agent or step does which part of a job, in what order, and how the results are combined and checked." },
+    { "term": "Orchestrator", "definition": "The coordinator, usually an agent or program, that owns the plan, assigns tasks to workers, applies budgets and decides when the run is finished." },
+    { "term": "Worker agent", "definition": "An agent that receives one focused task, uses its own tools and context, and returns a short result to the orchestrator." },
+    { "term": "Supervisor pattern", "definition": "An orchestration pattern where one coordinator splits a goal across several workers and merges their outputs." },
+    { "term": "Handoff", "definition": "Passing a task or conversation from one agent to another agent that is better suited to continue it." },
+    { "term": "Fan-out and fan-in", "definition": "Sending one task to several workers at the same time, then merging all their answers back into one result." },
+    { "term": "Shared state", "definition": "A structured record such as goal, findings and decisions that several agents can read and update during a run." },
+    { "term": "Blackboard", "definition": "A shared workspace idea where independent agents read and write partial results on one board until the problem is solved." },
+    { "term": "Context isolation", "definition": "Giving each worker a fresh, small context with only the instructions and data its own task needs." },
+    { "term": "Error propagation", "definition": "When a mistake from one step is passed along to later steps and ends up inside a confident but wrong final answer." },
+    { "term": "Deadlock", "definition": "A stuck state where agents wait on each other or on steps that will never finish, so no progress is made." },
+    { "term": "Trajectory", "definition": "The full sequence of steps, agent calls and tool calls a system took to reach its result, used to judge and debug it." },
+    { "term": "Trace", "definition": "A recorded timeline of everything that happened in one run, including agents, prompts, tool calls, tokens, cost, errors and stop reasons." }
+  ],
+  "resources": [
+    { "title": "Anthropic: Building Effective Agents", "url": "https://www.anthropic.com/engineering/building-effective-agents", "type": "article", "note": "Clear engineering guidance on workflows and agents, when to compose patterns and why the simplest design usually wins." },
+    { "title": "Anthropic: How We Built Our Multi-Agent Research System", "url": "https://www.anthropic.com/engineering/multi-agent-research-system", "type": "article", "note": "A candid write-up of a real multi-agent system covering a supervisor design, context isolation, token costs and evaluation lessons." },
+    { "title": "Microsoft Azure Architecture Center: AI Agent Orchestration Patterns", "url": "https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/ai-agent-design-patterns", "type": "docs", "note": "A neutral catalog of orchestration patterns such as sequential, concurrent, handoff, group chat and magentic, with trade-offs for each." },
+    { "title": "Cognition: Don't Build Multi-Agents", "url": "https://cognition.ai/blog/dont-build-multi-agents", "type": "article", "note": "A strong counterpoint that explains why parallel sub-agents often fail through missing context, unclear decisions and conflicting actions." },
+    { "title": "LangGraph: Multi-Agent Systems Overview", "url": "https://langchain-ai.github.io/langgraph/concepts/multi_agent/", "type": "docs", "note": "Official concepts for building multi-agent graphs with shared state, supervisor and worker patterns, handoffs and traces." },
+    { "title": "A2A Protocol: Agent to Agent Specification", "url": "https://a2a-protocol.org/latest/", "type": "docs", "note": "An open protocol in which separate agents describe their skills, exchange tasks and stream results across systems and vendors." }
+  ],
+  "prerequisites": ["agents", "agent-harness"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What does a supervisor agent do in a supervisor and worker pattern?",
+      "choices": ["It writes every final answer without using workers", "It splits the goal into tasks, assigns them to workers and combines their results", "It replaces the need for any stopping condition", "It stores all logs in a vector database"],
+      "answer": 1,
+      "explanation": "The supervisor owns the plan and the goal. It breaks work into tasks, sends them to workers and merges what they return."
+    },
+    {
+      "id": "q2",
+      "question": "Which pattern sends one task to several workers at the same time and then merges their results?",
+      "choices": ["Sequential pipeline", "Router", "Parallel fan-out and fan-in", "A single monolithic prompt"],
+      "answer": 2,
+      "explanation": "Fan-out spreads one task across several workers in parallel, and fan-in combines their outputs, often through a merge or summarizer step."
+    },
+    {
+      "id": "q3",
+      "question": "What is a handoff in a multi-agent system?",
+      "choices": ["Moving a task or conversation to another agent that takes over", "Deleting a worker from the team", "Copying the full context window into every message", "Restarting the orchestrator after a timeout"],
+      "answer": 0,
+      "explanation": "A handoff passes work to another agent, usually a specialist. Good handoffs include only the context the next agent needs."
+    },
+    {
+      "id": "q4",
+      "question": "What is a main benefit of context isolation for each worker?",
+      "choices": ["It makes the language model larger", "It removes the need for tracing", "It guarantees the worker never makes a mistake", "It keeps the worker focused and stops irrelevant history from filling its context window"],
+      "answer": 3,
+      "explanation": "A small focused context uses fewer tokens, reduces distraction and keeps noisy content, such as long web pages, away from workers that do not need it."
+    },
+    {
+      "id": "q5",
+      "question": "What is the blackboard idea in multi-agent systems?",
+      "choices": ["A shared workspace where agents read and write intermediate results", "A list of banned words for the model", "A hard-coded prompt that never changes", "A type of GPU used for training"],
+      "answer": 0,
+      "explanation": "A blackboard is a shared board or state record where agents post partial results and other agents react to them."
+    },
+    {
+      "id": "q6",
+      "question": "A team adds five more agents to a task that already worked with one agent and the success rate drops. What is the most likely explanation?",
+      "choices": ["More agents always improve accuracy", "The extra coordination adds cost and latency plus failure modes like error propagation and conflicting answers", "The model provider blocks the extra agents", "Logs were turned off"],
+      "answer": 1,
+      "explanation": "More agents mean more calls, more handoffs and more chances for errors and disagreements. Added complexity must be justified by measured improvement."
+    },
+    {
+      "id": "q7",
+      "question": "Which is a good stopping condition for an orchestrator?",
+      "choices": ["A maximum number of steps or rounds plus token, time and money budgets enforced in code", "Letting each worker decide when the whole team stops", "Waiting until the context window is completely full", "Running until every worker has answered ten times"],
+      "answer": 0,
+      "explanation": "Limits belong in orchestrator code, not in the model's choices. A run should end on success, a budget limit, human cancellation or a recorded failure."
+    },
+    {
+      "id": "q8",
+      "question": "What is an infinite loop in a multi-agent system?",
+      "choices": ["A loop that runs a fixed number of times", "A type of database index", "Agents keep handing work back and forth or repeating calls without making progress", "A diagram drawn with the wrong shape"],
+      "answer": 2,
+      "explanation": "For example, a critic keeps rejecting while a writer keeps resubmitting, or two agents hand the same task back and forth. Round caps and loop detectors prevent this."
+    },
+    {
+      "id": "q9",
+      "question": "Why is a fixed workflow in ordinary code sometimes a better choice than a multi-agent system?",
+      "choices": ["Its steps are predictable, cheaper and easier to test", "It cannot use a language model at all", "It needs no data", "It always produces more creative output"],
+      "answer": 0,
+      "explanation": "A fixed workflow follows known steps, so it is cheaper, faster and simpler to verify. Use agents only when the task needs open-ended decisions."
+    },
+    {
+      "id": "q10",
+      "question": "Which set of metrics best evaluates a multi-agent system?",
+      "choices": ["Only the length of the final answer", "The number of agents shown in the architecture diagram", "The model's parameter count", "Task success, total cost, latency, safety and trajectory quality"],
+      "answer": 3,
+      "explanation": "A useful evaluation covers outcomes and process: whether tasks succeed, what they cost, how long they take, whether they stay safe and how sensible the steps were."
+    },
+    {
+      "id": "q11",
+      "question": "What is the purpose of a critic or debate pattern?",
+      "choices": ["To make the system run faster with fewer tokens", "To have one or more agents review or challenge another agent's answer and catch mistakes", "To replace the need for human approval on risky actions", "To merge two models into one"],
+      "answer": 1,
+      "explanation": "A critic checks the draft and either approves it or returns specific feedback. This can catch errors, but it costs extra calls, so cap the review rounds."
+    },
+    {
+      "id": "q12",
+      "question": "Why should a multi-agent system record a trace of every run?",
+      "choices": ["To inspect which agent did what, where an error started and how cost and steps were spent", "To train the model from scratch", "To make prompts shorter automatically", "To remove the need for budgets"],
+      "answer": 0,
+      "explanation": "A trace links each handoff, model call, token count and stop reason to one task id, which makes debugging, replay and cost review possible."
+    }
+  ]
+}

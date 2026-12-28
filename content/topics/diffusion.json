@@ -1,0 +1,197 @@
+{
+  "slug": "diffusion",
+  "title": "Diffusion Models and Image Generation",
+  "area": "vision-generative",
+  "level": "intermediate",
+  "minutes": 60,
+  "summary": "Understand how diffusion models generate images: forward noising, reverse denoising, the noise-prediction objective, sampling loops, latent diffusion, classifier-free guidance and responsible use.",
+  "whyItMatters": [
+    "Generative models are changing how people make pictures, music, video and even scientific designs. Diffusion models are behind many of the most capable image generators, including Stable Diffusion and similar systems. They can turn a written prompt into a realistic image, fill in missing parts of a photo, remove noise from a medical scan or propose new protein shapes. Knowing how they work helps you use them more skillfully and understand their limits.",
+    "The core idea is beautifully simple. Training adds noise to data step by step until the image is destroyed, and a network learns to undo one small step at a time. To generate, you start from random noise and run the undo process in reverse. There is no adversarial game and no handwritten rule about what a cat looks like. The model learns the shape of real images from examples.",
+    "Diffusion is also a good example of how a simple training signal can produce complex behaviour. Seeing how noise schedules, latent spaces, text conditioning and guidance fit together explains why generation takes many steps, why prompts sometimes dominate the picture, and why images can be biased or misleading. Because generated images look real, questions of consent, copyright and honesty are part of the technical story too."
+  ],
+  "simple": [
+    "A **generative model** is a model that creates new data instead of only labelling or predicting. It learns the patterns in a training set, such as photos, and then samples new examples that look like they came from the same set. Older families include **GANs**, which pit a generator against a critic, and **variational autoencoders**, which compress data into a small code and reconstruct it. **Diffusion models** became popular because they train more stably and produce high-quality images.",
+    "The **forward process** takes a real image and destroys it slowly. At each step, a small amount of random **Gaussian noise** is added to every pixel. The size of the additions is set by a **noise schedule**, which decides how much signal to keep at each step. After a few hundred steps, almost no trace of the original image remains and the result looks like pure static. A useful property is that you can jump to any step directly using a formula, so training does not have to simulate every step.",
+    "The **reverse process** is the model's job. Training starts with a clean image, picks a random step, adds the right amount of noise, and asks a neural network called the **denoiser** to predict the noise that was added. If the network can predict the noise, we can subtract it to get a slightly cleaner image. To generate, we begin with pure random noise and repeat this predict-and-subtract step many times, each time removing a little noise, until a clean image appears. The denoiser is usually a **U-Net**, a network with a shrinking and a growing path and skip connections between them.",
+    "Training is a regression problem. For a random image and a random step, compute the noisy image, run the denoiser to predict the noise, and compare the prediction with the true noise using mean squared error. The loss is small when the prediction is close. Unlike GAN training, there is no competing network trying to fool anyone, so training is stable. The model only needs a dataset of images and a way to add noise. A **diffusion timestep** is passed to the network so it knows whether it is looking at lightly noisy or very noisy data.",
+    "Generating full-resolution images directly is expensive, so modern systems use **latent diffusion**. A **variational autoencoder** or VAE has an encoder that compresses the image into a smaller grid of numbers, called the **latent space**, and a decoder that turns it back into pixels. Diffusion runs in this small latent space, which is much cheaper. For text-to-image, the prompt is encoded by a text encoder into vectors, and the denoiser **cross-attends** to them, meaning it looks at the prompt while predicting noise. **Classifier-free guidance** sharpens the match to the prompt: the model predicts noise both with and without the text condition, and the sampler moves further in the direction of the text. A larger guidance value follows the prompt more strongly but can make images oversaturated or less varied.",
+    "Diffusion is used for far more than art. It can edit images by filling masked regions, upscale low-resolution photos, remove noise from scans, generate audio, video, 3D shapes and even new molecules or proteins. It can also learn from scientific data such as weather fields. But it is costly to train and run, and its training data shapes its biases. Generated images raise serious concerns about deepfakes, non-consensual intimate images, copyright and style copying, and misleading content. Responsible systems use consent-based data, filters, watermarks, disclosure and human review for high-stakes uses."
+  ],
+  "deep": [
+    "### The forward noising process\n\nOne forward step is `x_t = sqrt(alpha_t) * x_{t-1} + sqrt(1 - alpha_t) * eps`, where `eps` is fresh Gaussian noise with mean 0 and variance 1, and `alpha_t = 1 - beta_t` is the fraction of signal kept at step t. A schedule might use 1,000 steps with `beta` growing from 0.0001 to 0.02. Because Gaussian noise adds cleanly, the process has a closed form: `x_t = sqrt(alpha_bar_t) * x_0 + sqrt(1 - alpha_bar_t) * eps`, where `alpha_bar_t` is the product of all `alpha` values up to step t. This means we can create a training sample at any step in one line.\n\nThe two square-root terms control the trade. Early on, `alpha_bar` is close to 1, so most of the original image remains and only a little noise is mixed in. Near the final step, `alpha_bar` is close to 0, so the signal nearly vanishes and the sample is close to pure noise. Different schedules, such as linear or cosine schedules, change how quickly the image disappears. In practice, schedules are designed so the model sees a smooth range of noise levels during training.",
+    "### The training objective: predict the noise\n\nFor each training step, pick a real image `x_0`, pick a random timestep `t`, sample noise `eps`, and build the noisy image `x_t` with the closed-form formula. The denoiser `eps_theta(x_t, t)` receives the noisy image and the timestep, and outputs its guess for the noise. The loss is the mean squared difference, `L = mean((eps - eps_theta(x_t, t))^2)`. Gradients update the network to make that guess better on average over all images and all timesteps. Predicting the clean image or a blend called the velocity are mathematically related choices, and all of them lead to the same family of models.\n\nThe network needs to know the timestep because removing a little noise at t = 10 is a different job from removing a lot at t = 900. Timesteps are usually encoded as sinusoidal vectors and added through small learned layers inside the U-Net. The U-Net also uses residual blocks, downsampling, upsampling and skip connections to keep fine details. For conditional models, attention layers let the network look at tokens from a prompt or another guide. Training can use one random step per example, which is simple and stable, but it still requires many iterations on large datasets and a lot of compute.",
+    "### The sampling loop and guidance\n\nGeneration starts with `x_T` drawn from pure Gaussian noise. For t = T down to 1, the network predicts the noise in the current sample. The scheduler uses that prediction to compute a slightly cleaner `x_{t-1}`; in the standard method it also adds a small amount of fresh noise, except at the last step. This loop is slow when T is 1,000, so faster samplers such as DDIM reuse the same trained network with fewer, larger steps, often 20 to 50. The seed used to draw the starting noise controls variation: the same prompt with different seeds gives different images.\n\n**Classifier-free guidance** improves prompt following. During training, the condition (for example the text embedding) is randomly dropped some of the time, so the network learns to predict noise both with and without it. At sampling time, we run or approximate two predictions: one unconditional and one conditional on the prompt. The guided prediction is `eps_guided = eps_unconditional + w * (eps_conditional - eps_unconditional)`, where `w` is the guidance strength. Setting w = 0 ignores the prompt; w = 1 gives the ordinary conditional prediction; common settings such as 3 to 7.5 push much harder toward the text. Very high values can cause oversaturation, weird anatomy or low variety. Negative prompts work by pushing away from the conditional prediction of unwanted concepts.",
+    "### Latent diffusion and text conditioning\n\nPixels are expensive to denoise. A 512 by 512 colour image has `512 * 512 * 3 = 786,432` numbers. A VAE encoder can compress it into a latent grid of 64 by 64 with 4 channels, which has `64 * 64 * 4 = 16,384` numbers, roughly 48 times fewer. The diffusion model, still usually a U-Net with attention, works in this compact space. At the end, the VAE decoder reconstructs the latent into a full image. Compression loses some fine detail, so the VAE is trained carefully to preserve reconstruction quality, and small text and faces are still hard.\n\nFor text-to-image, a text encoder turns the prompt into a sequence of vectors. Cross-attention layers in the U-Net let each image location read those vectors, so the words influence every denoising step. Better text encoders and larger models improve how well prompts with several objects, attributes and spatial relations are followed. Extra controls can also be added, such as a mask for inpainting, a depth map or a pose skeleton, often through small adapter networks. This modular design lets one strong base model be reused for many editing and generation tasks.",
+    "### Applications\n\nBeyond text-to-image, diffusion is a general tool for turning noise into structured data. Image systems use it for inpainting, outpainting, super-resolution, denoising, colourisation and controlled editing. Audio models generate speech, music or sound effects, often working on spectrograms, which are pictures of sound over time, or on waveform patches. Video models extend the denoiser to space and time so frames stay consistent, though they need much more compute than single images. Three-dimensional models generate sets of views, point clouds or shape codes that can be turned into meshes.\n\nScience is a growing area. Diffusion has been used to propose protein backbones and small molecules, to reconstruct medical images from limited measurements, to design materials and to generate ensemble weather forecasts. In each case, the model learns a distribution over valid structures instead of memorising one answer, which is useful when many good solutions exist. Robotics researchers also use diffusion to generate motion trajectories and action sequences. The common requirement is a large, well-curated dataset that represents the domain, plus a way to evaluate whether samples are realistic and useful.",
+    "### Limitations, evaluation and responsible use\n\nDiffusion is compute-hungry. Training large models takes many graphics processors for days or weeks, and each generated image needs many network passes. Faster samplers and latent spaces reduce cost, but energy use and access are still real concerns. Training data also shapes behaviour. Web-scraped images carry stereotypes about people, occupations, body types, cultures and beauty, and a model can under-represent groups or reproduce those biases. Models struggle with exact counting, fine text and complex spatial layouts, and they can mix attributes of different objects in a prompt.\n\nEvaluation must look at several things. **FID** compares feature statistics of generated images with real images; lower is generally better, but it measures realism and distribution match rather than prompt accuracy. **CLIPScore** compares an image with its text prompt using CLIP embeddings and estimates alignment, but it is a rough proxy. Good evaluations also check diversity, failures on specific concepts, bias across groups and human preference, ideally on a fixed held-out prompt set.\n\nResponsible use is central. Generated images enable convincing deepfakes, non-consensual intimate imagery, fraud, propaganda and copyright disputes, and they can imitate a living artist's style or a person's likeness. Models trained on scraped data may contain or memorise identifiable images or private information. Teams should use licensed or consented data where possible, honour opt-outs, apply safety filters for illegal and harmful content, attach provenance metadata or watermarks, disclose when images are synthetic and keep humans accountable for high-stakes decisions. No single technical fix solves all of this; policy, law and product design matter too."
+  ],
+  "workedExample": {
+    "title": "Compute a tiny forward noising schedule in Python",
+    "scenario": "A toy diffusion model uses three steps with noise levels beta = 0.1, 0.2 and 0.3. Start with a single clean pixel value `x0 = 10.0` and suppose the sampled Gaussian noise for this example is `eps = 1.0`. You will compute the cumulative signal fraction `alpha_bar` at each step, build the noisy value `x_t = sqrt(alpha_bar) * x0 + sqrt(1 - alpha_bar) * eps`, and check that the noise can be removed again when the model predicts it correctly.",
+    "steps": [
+      "Set alpha for each step to 1 minus beta, giving 0.9, 0.8 and 0.7.",
+      "Multiply the alphas together to get the cumulative alpha_bar at each step: 0.9, 0.72 and 0.504.",
+      "Compute the signal part `sqrt(alpha_bar) * x0` and the noise part `sqrt(1 - alpha_bar) * eps` and add them to get x_t.",
+      "Print a table showing how the signal shrinks and the noise grows as the step number increases.",
+      "Recover the original value from each noisy value using `(x_t - noise) / sqrt(alpha_bar)` and confirm the result is 10.0, which is what the denoiser learns to do when it predicts the noise."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\nbetas = [0.1, 0.2, 0.3]\nalphas = [1 - b for b in betas]\n\nalpha_bar = []\nrunning = 1.0\nfor a in alphas:\n    running *= a\n    alpha_bar.append(running)\n\nx0 = 10.0\neps = 1.0\n\nprint('step  alpha_bar  signal  noise    x_t   x0_estimate')\nfor t, ab in enumerate(alpha_bar, start=1):\n    signal = math.sqrt(ab) * x0\n    noise = math.sqrt(1 - ab) * eps\n    xt = signal + noise\n    x0_estimate = (xt - noise) / math.sqrt(ab)\n    print(f'{t:>4}  {ab:>9.3f}  {signal:>6.3f}  {noise:>5.3f}  {xt:>6.3f}  {x0_estimate:>9.3f}')"
+    },
+    "result": "The table shows alpha_bar falling from 0.900 to 0.720 to 0.504. The signal part falls from 9.487 to 8.485 to 7.099, while the noise part grows from 0.316 to 0.529 to 0.704. The noisy values are 9.803, 9.014 and 7.804, so more and more of the original value is hidden. The last column stays at 10.000 for every row, because we reused the exact noise value. That is the key idea: if a network can predict the noise that was added, we can estimate the clean image. In training the network never sees the true noise as input, so its prediction is imperfect. In sampling, we start from pure noise and repeatedly apply a small estimated correction, which produces a new sample rather than recovering a stored training image."
+  },
+  "exercise": {
+    "prompt": "Part 1: A diffusion step has cumulative `alpha_bar = 0.49`. The clean value is `x0 = 8.0` and the sampled noise is `eps = 2.0`. Complete the starter code to compute the noisy value `x_t = sqrt(alpha_bar) * x0 + sqrt(1 - alpha_bar) * eps`, and then estimate `x0` from `x_t` using the model's correct noise prediction `eps = 2.0`.\n\nPart 2: Put these latent diffusion steps in the correct order: (A) the scheduler updates the latent; (B) the VAE decoder turns the latent into pixels; (C) a random noise latent is sampled; (D) the denoiser predicts noise conditioned on the text and timestep; (E) the text prompt is encoded into vectors; (F) classifier-free guidance combines the conditional and unconditional noise predictions; (G) denoise and update steps repeat for every timestep.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\nalpha_bar = 0.49\nx0 = 8.0\neps = 2.0\n\nsignal = math.sqrt(alpha_bar) * x0\nnoise = math.sqrt(1 - alpha_bar) * eps\nxt = signal + noise\nprint(round(xt, 3))\n\n# TODO: estimate the clean value from xt and the noise\nx0_estimate = ...\nprint(round(x0_estimate, 3))"
+    },
+    "hints": [
+      "The square root of 0.49 is 0.7, and the square root of 0.51 is about 0.714.",
+      "Multiply the signal and noise parts separately: 0.7 * 8 gives 5.6 and 0.714 * 2 gives about 1.428, then add them.",
+      "To recover x0, subtract the noise part from x_t and divide by the square root of alpha_bar.",
+      "For Part 2, the prompt must be encoded and the noise latent sampled before the denoising loop begins, and the decoder runs only after the loop finishes."
+    ],
+    "solution": "Part 1: The signal is `sqrt(0.49) * 8 = 0.7 * 8 = 5.6`. The noise part is `sqrt(0.51) * 2`, which is about `0.71414 * 2 = 1.428`. So `x_t = 5.6 + 1.428 = 7.028` (rounded to three decimals). The estimate of the clean value is `(7.028 - 1.428) / 0.7 = 5.6 / 0.7 = 8.0`, which recovers the original number. In a real model the noise prediction is close but not perfect, which is why generation needs many small steps and only approximates a real image.\n\nPart 2: The order is E, C, D, F, A, G, B. Encode the prompt into vectors (E), sample the random noise latent (C), predict the noise with the denoiser conditioned on the text and timestep (D), combine conditional and unconditional predictions with classifier-free guidance (F), update the latent with the scheduler (A), repeat the denoise and update steps for all timesteps (G), and finally decode the clean latent into pixels with the VAE decoder (B). Sampling the noise and encoding the prompt are independent, so E and C can happen in either order in a real program; the loop must come before decoding.\n\nSolution code:\n\n```python\nimport math\n\nalpha_bar = 0.49\nx0 = 8.0\neps = 2.0\n\nsignal = math.sqrt(alpha_bar) * x0\nnoise = math.sqrt(1 - alpha_bar) * eps\nxt = signal + noise\nprint(round(xt, 3))  # 7.028\n\nx0_estimate = (xt - noise) / math.sqrt(alpha_bar)\nprint(round(x0_estimate, 3))  # 8.0\n```"
+  },
+  "mistakes": [
+    "Thinking the model is trained to recognise images. In diffusion training the network predicts the noise added at a random timestep, and generation applies that prediction in reverse.",
+    "Confusing the number of training steps with the number of sampling steps. Training picks random timesteps, while sampling walks through the schedule from noisy to clean, possibly with a faster sampler.",
+    "Forgetting that alpha_bar is cumulative. It is the product of all alpha values up to the current step, not just 1 minus the current beta.",
+    "Running diffusion directly on very large images at every step. Latent diffusion compresses images with a VAE first so denoising happens in a much smaller space.",
+    "Setting classifier-free guidance too high. A very high guidance value can make images oversaturated, repetitive or anatomically strange instead of simply following the prompt better.",
+    "Judging a generator only by FID. FID does not measure prompt alignment, diversity within a prompt, bias or safety, so it should be combined with other checks.",
+    "Using generated images of people or copyrighted styles without consent, disclosure or respect for law and platform rules. Technical ability is not permission."
+  ],
+  "diagram": "flowchart TD\n  A[Clean image x0] --> B[Add Gaussian noise at a random step]\n  B --> C[Noisy image xt]\n  C --> D[Denoiser predicts the noise]\n  D --> E[Compare prediction with true noise using MSE]\n  E --> F[Update denoiser weights]\n  F --> B\n  G[Random noise at sampling time] --> H[Denoiser predicts noise step by step]\n  H --> I[Scheduler removes a little noise]\n  I -->|more steps remain| H\n  I -->|all steps done| J[Clean generated image]",
+  "diagramCaption": "Training learns to predict added noise with a mean squared error loss. Sampling starts from random noise and removes noise step by step until a clean image emerges.",
+  "visualSteps": [
+    {
+      "title": "Forward noising destroys the image",
+      "description": "A real image is mixed with Gaussian noise over many steps. The signal shrinks and the noise grows until little of the original image is left.",
+      "diagram": "flowchart LR\n  A[Clean image x0] --> B[Add a little noise]\n  B --> C[Image plus noise x1]\n  C --> D[Add more noise]\n  D --> E[Very noisy image]\n  E --> F[Almost pure Gaussian noise]"
+    },
+    {
+      "title": "Training predicts the noise",
+      "description": "The denoiser sees a noisy image and its timestep and outputs a guess for the noise. Mean squared error compares the guess with the true noise and updates the weights.",
+      "diagram": "flowchart TD\n  A[Pick image and random timestep] --> B[Add noise to make xt]\n  B --> C[Denoiser predicts noise]\n  D[True noise] --> E[Compare with MSE]\n  C --> E\n  E --> F[Update weights]"
+    },
+    {
+      "title": "Latent diffusion pipeline",
+      "description": "The prompt is encoded, noise is sampled in a small latent space, and guided denoising runs for all timesteps. A VAE decoder then turns the final latent into pixels.",
+      "diagram": "flowchart LR\n  A[Text prompt] --> B[Text encoder]\n  C[Random noise latent] --> D[Denoising loop]\n  B --> D\n  D --> E[Classifier-free guidance]\n  E --> D\n  D --> F[Clean latent]\n  F --> G[VAE decoder]\n  G --> H[Generated image]"
+    }
+  ],
+  "glossary": [
+    { "term": "Generative model", "definition": "A model that learns the patterns of a dataset so it can produce new examples that resemble the data." },
+    { "term": "Forward process", "definition": "The fixed procedure that gradually adds Gaussian noise to a clean image until the signal is almost gone." },
+    { "term": "Reverse process", "definition": "The learned procedure that starts from noise and removes a small amount of noise at each step to produce a clean sample." },
+    { "term": "Gaussian noise", "definition": "Random values drawn from a bell-shaped distribution with mean 0 and variance 1, often used to blur or corrupt data during diffusion." },
+    { "term": "Noise schedule", "definition": "The list of noise levels or beta values that controls how much signal is kept at each step of the forward process." },
+    { "term": "Denoiser", "definition": "The neural network, often a U-Net, that takes a noisy sample and a timestep and predicts the noise that was added." },
+    { "term": "Diffusion timestep", "definition": "The step number that tells the denoiser how noisy the current sample is, usually from very noisy at large t to nearly clean at small t." },
+    { "term": "Latent space", "definition": "A compressed representation of data produced by an encoder, where each image becomes a smaller grid of numbers rather than pixels." },
+    { "term": "Variational autoencoder", "definition": "A model with an encoder that compresses an image into a latent vector or grid and a decoder that reconstructs an image from it." },
+    { "term": "Classifier-free guidance", "definition": "A sampling method that combines conditional and unconditional noise predictions so the generated sample follows the prompt more strongly." },
+    { "term": "Text conditioning", "definition": "Supplying text embeddings to a generative model, usually through cross-attention, so the output responds to the prompt." },
+    { "term": "Cross-attention", "definition": "An attention layer where the image side of the network looks at vectors from another source, such as prompt tokens, while denoising." },
+    { "term": "FID", "definition": "Fréchet Inception Distance, a score that compares feature statistics of generated and real images. Lower values generally mean generated images look closer to real ones." }
+  ],
+  "resources": [
+    { "title": "Denoising Diffusion Probabilistic Models", "url": "https://arxiv.org/abs/2006.11239", "type": "paper", "note": "The influential DDPM paper that introduced the modern noise prediction training objective and sampling loop." },
+    { "title": "High-Resolution Image Synthesis with Latent Diffusion Models", "url": "https://arxiv.org/abs/2112.10752", "type": "paper", "note": "The latent diffusion paper behind Stable Diffusion, explaining VAE compression and cross-attention text conditioning." },
+    { "title": "Hugging Face Diffusers documentation", "url": "https://huggingface.co/docs/diffusers/index", "type": "docs", "note": "Official library docs with pipelines, schedulers and examples for generating and editing images with diffusion models." },
+    { "title": "The Annotated Diffusion Model", "url": "https://huggingface.co/blog/annotated-diffusion", "type": "article", "note": "A friendly walkthrough that implements the forward process, training loss and sampling loop from scratch in PyTorch." },
+    { "title": "Lil Log: What are Diffusion Models?", "url": "https://lilianweng.github.io/posts/2021-07-11-diffusion-models/", "type": "article", "note": "A clear mathematical overview of diffusion schedules, the reverse process and connections to other generative models." },
+    { "title": "Classifier-Free Diffusion Guidance", "url": "https://arxiv.org/abs/2207.12598", "type": "paper", "note": "The paper that introduced classifier-free guidance and explains how guidance strength trades off quality and diversity." }
+  ],
+  "prerequisites": ["vision-models"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What does a diffusion model learn to do?",
+      "choices": ["Compress images into a smaller file format", "Assign a class label to an image", "Reverse a gradual noising process to create data", "Translate a sentence into another language"],
+      "answer": 2,
+      "explanation": "Diffusion models learn to predict and remove noise step by step. Generation runs that learned reverse process starting from pure noise."
+    },
+    {
+      "id": "q2",
+      "question": "What happens during the forward process of a diffusion model?",
+      "choices": ["Small amounts of Gaussian noise are added over many steps until the image is nearly pure noise", "The image is classified into one of many classes", "Pixels are sorted by brightness", "Noise is removed from a clean image"],
+      "answer": 0,
+      "explanation": "The forward process destroys a clean image by gradually adding Gaussian noise according to a schedule. No learning happens in this fixed process."
+    },
+    {
+      "id": "q3",
+      "question": "During training, what does the denoiser output for a noisy image and a timestep?",
+      "choices": ["The class label of the image", "A bounding box around the main object", "A text caption describing the image", "A prediction of the noise that was added"],
+      "answer": 3,
+      "explanation": "The denoiser is trained to predict the added noise. Comparing that prediction with the true noise gives the training loss."
+    },
+    {
+      "id": "q4",
+      "question": "Why is the diffusion training objective a simple mean squared error?",
+      "choices": ["Because the model compares predicted class labels with true labels", "Because the network compares its noise prediction with the true noise, which is a regression target", "Because it uses an adversarial critic network", "Because it counts the pixels in the image"],
+      "answer": 1,
+      "explanation": "The training target is the noise vector that was added. Mean squared error between the predicted noise and the true noise is a stable regression loss."
+    },
+    {
+      "id": "q5",
+      "question": "Which formula gives the noisy image x_t from the clean image x_0 and noise eps?",
+      "choices": ["x_t = x_0 + eps", "x_t = alpha_bar * x_0 + eps", "x_t = sqrt(alpha_bar) * x_0 + sqrt(1 - alpha_bar) * eps", "x_t = sqrt(1 - alpha_bar) * x_0 + sqrt(alpha_bar) * eps"],
+      "answer": 2,
+      "explanation": "Because Gaussian noise combines cleanly, the closed-form forward step multiplies the clean image by the square root of alpha_bar and the noise by the square root of one minus alpha_bar."
+    },
+    {
+      "id": "q6",
+      "question": "What is the role of the VAE in latent diffusion?",
+      "choices": ["It compresses an image into a smaller latent and decodes the final latent back into pixels", "It predicts the class label of the generated image", "It adds text tokens to the noise", "It replaces classifier-free guidance"],
+      "answer": 0,
+      "explanation": "The VAE encoder maps images into a compact latent space where diffusion runs, and the decoder reconstructs a full-resolution image from the final latent."
+    },
+    {
+      "id": "q7",
+      "question": "What does classifier-free guidance do during sampling?",
+      "choices": ["It removes all text conditioning from the model", "It doubles the number of training images", "It makes the VAE decoder unnecessary", "It combines conditional and unconditional noise predictions so the sample follows the prompt more strongly"],
+      "answer": 3,
+      "explanation": "Guidance extrapolates away from the unconditional prediction and toward the conditional one. A higher guidance weight strengthens prompt following but can reduce variety or cause artefacts."
+    },
+    {
+      "id": "q8",
+      "question": "What is a main benefit of applying diffusion in a latent space instead of directly on pixels?",
+      "choices": ["Latent diffusion never needs a decoder", "The latent representation is much smaller, so denoising is cheaper and faster", "It removes the need to train the model", "It guarantees perfect text in generated images"],
+      "answer": 1,
+      "explanation": "A VAE reduces a large pixel image to a much smaller latent grid. Running the denoiser there uses far less memory and compute, which makes high-resolution generation more practical."
+    },
+    {
+      "id": "q9",
+      "question": "Which order describes latent diffusion sampling for text-to-image?",
+      "choices": ["Decode noise with the VAE, then encode the prompt, then denoise", "Encode the prompt, decode the latent, then run the denoising loop", "Encode the prompt, sample a noise latent, run guided denoising for all timesteps, then decode the latent with the VAE", "Run the denoising loop on pixels, then train the VAE"],
+      "answer": 2,
+      "explanation": "The prompt is encoded first and the starting latent is drawn from noise. Denoising and guidance repeat through the timesteps, and only at the end does the VAE decoder turn the clean latent into pixels."
+    },
+    {
+      "id": "q10",
+      "question": "Which metric compares feature statistics of generated images with real images to measure realism?",
+      "choices": ["Intersection over Union", "FID", "Mean average precision", "Word error rate"],
+      "answer": 1,
+      "explanation": "FID, or Fréchet Inception Distance, compares feature distributions of generated and real images. Lower values typically indicate generated images closer to the real distribution."
+    },
+    {
+      "id": "q11",
+      "question": "Which concern is specific to using image generators responsibly?",
+      "choices": ["The model may draw square images", "The model may use more than one colour channel", "The model may need a graphics processor", "Creating non-consensual deepfakes or copying a living artist's style without permission"],
+      "answer": 3,
+      "explanation": "Generated images can impersonate real people or imitate artists and may be used for fraud or harassment. Consent, provenance, disclosure and content policies address these harms."
+    },
+    {
+      "id": "q12",
+      "question": "At each sampling step in the reverse process, what does the model do?",
+      "choices": ["It predicts the noise in the current sample, then the scheduler removes a little noise to make the sample cleaner", "It adds more noise to make the image look realistic", "It trains the denoiser on the current sample", "It compresses the image into a caption"],
+      "answer": 0,
+      "explanation": "The reverse process repeatedly predicts noise and removes a small amount of it. Fresh noise is added in the standard sampler except at the final step, and the result becomes cleaner over time."
+    }
+  ]
+}

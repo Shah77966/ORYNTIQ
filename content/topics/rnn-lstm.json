@@ -1,0 +1,197 @@
+{
+  "slug": "rnn-lstm",
+  "title": "Sequences with RNNs and LSTMs",
+  "area": "deep-learning",
+  "level": "intermediate",
+  "minutes": 60,
+  "summary": "Learn how RNNs and LSTMs handle sequences: hidden states, unrolling through time, backpropagation through time, vanishing gradients, LSTM gates, GRUs and the limits that led to attention.",
+  "whyItMatters": [
+    "A huge amount of real-world data arrives in order. Words form sentences, sound forms speech, prices change day by day, and sensors report readings second by second. In all of these, the order carries meaning: 'dog bites man' is very different from 'man bites dog', and today's temperature matters more when you know yesterday's. Recurrent neural networks are the classic neural architecture built for this kind of data.",
+    "The ideas behind RNNs show up well beyond sequence prediction. Hidden states and recurrence are the starting point for understanding memory in neural networks. And the problems of vanishing gradients and slow step-by-step processing explain why researchers invented attention and transformers.",
+    "Knowing when to use an RNN is also practical. Transformers dominate long text, but recurrent models are still useful for streaming sensor data, small time-series datasets and low-latency predictions. This lesson gives you both the working intuition and the limits, so you can choose the right tool."
+  ],
+  "simple": [
+    "A **sequence** is a list of items with an order, where each item is called a **time step**. Examples include the words in a sentence, the samples in an audio clip, the daily sales of a shop or the hourly readings from a heart monitor. A plain dense network expects a fixed-size input and treats all inputs as independent, so it loses the order. An RNN reads the sequence one time step at a time and keeps a memory of what it has seen.",
+    "The memory is called the **hidden state**, a vector of numbers that summarizes the sequence so far. At each step, the network takes the current input and the previous hidden state, multiplies them by weights, adds a bias, and applies an activation such as tanh. The result becomes the new hidden state. This looping process is called **recurrence**. The same weights are reused at every time step, so an RNN can handle sequences of different lengths with one small set of weights.",
+    "We can picture an RNN by **unrolling** it through time: draw one copy of the network for each step and connect the copies from left to right. It looks like a deep network, but every copy shares the same weights. Depending on the task, we might read an output after every step, such as a part-of-speech tag for each word, or only after the last step, such as a sentiment score for a whole review.",
+    "Training works like other neural networks, with one twist. We compute a loss for the outputs and then run backpropagation on the unrolled network, flowing backward from later steps to earlier steps. This is called **backpropagation through time**. Because the same weights are used many times, gradients must travel through a long chain of steps.",
+    "The difficulty is called the **vanishing gradient** problem. If the numbers that carry gradients are small, multiplying them many times makes the gradient at early steps tiny, so the network struggles to learn long-range dependencies. The opposite problem, **exploding gradients**, makes gradients huge and training unstable; a common fix is **gradient clipping**, which caps the size of the gradient step. LSTMs were designed to reduce the vanishing problem by adding a better memory path.",
+    "A **Long Short-Term Memory** network, or LSTM, adds a **cell state** that acts like a long-term memory line, and three **gates** that decide what to forget, add and output. A gate outputs numbers between 0 and 1, using sigmoid, which act like switches: 0 blocks, 1 lets through. The forget gate decides what to remove from the old cell state, the input gate decides how much new information to add, and the output gate decides what to expose as the hidden state. A **GRU** is a simpler version with fewer gates."
+  ],
+  "deep": [
+    "### Sequences, hidden state and unrolling\n\nAn RNN reads a sequence `x_1, x_2, ..., x_T`, one time step at a time. At step t it combines the input with the previous hidden state: `h_t = tanh(W_x x_t + W_h h_{t-1} + b)`. The matrices `W_x`, `W_h` and the bias `b` are the same at every step. The hidden state is a vector of fixed size, for example 128 numbers, and it acts as a compressed summary of everything seen so far. The first hidden state is usually initialized to zeros. For example, `y_t = softmax(W_y h_t + c)` gives a classification at each step.\n\nBecause the weights do not depend on the step index, the network works for any sequence length. A common pattern for text classification is to read the whole sentence and use only the last hidden state as input to a small output layer. For next-word prediction, the network produces a distribution over the next token at every step. Sequence-to-sequence tasks such as translation use two RNNs: an encoder that reads the source sequence into a final hidden state, and a decoder that generates the target sequence from it.\n\nUnrolling makes the forward pass look like a chain of simple function applications. Each step depends on the step before it, so the steps cannot be computed fully in parallel, unlike the tokens inside a transformer.",
+    "### Training an RNN through time\n\nFor a sequence task we define a loss over the outputs. In a many-to-one task such as sentiment classification, there is one loss at the final step; in a many-to-many task such as predicting the next character at every position, the losses at all steps are averaged. Backpropagation through time then applies the chain rule backward from the last step to the first, reusing the same weight matrices at each step. A shared weight's gradient is the sum of its contributions at every time step, just like a shared weight in a convolution layer.\n\n Mathematically, the gradient reaching an early step passes through a product of many terms, one per intervening step. If those terms are small on average, the product becomes tiny as the number of steps grows; if they are large, the product can explode. The practical fix for exploding gradients is gradient clipping: if the total gradient norm is above a threshold, rescale it down. For vanishing gradients, gating and careful initialization help.\n\nFor long streams, such as audio or continuous sensor data, we often use truncated backpropagation through time. The network is run on chunks of a limited length, gradients are computed over each chunk, and the final hidden state is carried over to the next chunk while cutting the gradient history. Text datasets are usually padded to a common length within each batch, and a mask tells the loss to ignore the padding positions.",
+    "### Vanishing and exploding gradients\n\nThe vanishing gradient problem is easy to see with a simple case. Suppose the derivative through each step has magnitude about 0.5. After 10 steps the gradient is multiplied by 0.5 raised to the power 10, which is less than 0.001. After 50 steps it is astronomically small. Sigmoid and tanh activations have derivatives no larger than 0.25 and 1 respectively, so a stack of many steps can shrink gradients very quickly. When that happens, the network can still learn from recent inputs, but it struggles to learn that an event early in the sequence matters much later.\n\nExploding gradients are the opposite failure. If the recurrent weights are large or the activation derivatives stay above 1, the product can grow exponentially. The loss may suddenly jump or become not a number, and training breaks. Gradient clipping is simple and effective: compute the gradient, measure its length, and if it exceeds a threshold, scale the whole gradient down so its length equals the threshold. This keeps the direction of the update but limits its size.\n\nThe key lesson is that long chains of multiplication are numerically fragile. Gating provides a shorter, more direct path for information and gradients, but it does not remove the problem completely. Even LSTMs can struggle with dependencies thousands of steps apart.",
+    "### LSTM gates and cell state\n\nAn LSTM maintains two vectors as it moves through time: the cell state `c_t`, which is a long-term memory, and the hidden state `h_t`, which is the working memory passed to the next step and used for outputs. At each step, three gates compute values between 0 and 1 from the current input and the previous hidden state. The **forget gate** `f_t` multiplies the old cell state; a value near 0 erases that part of memory, and a value near 1 keeps it. The **input gate** `i_t` decides how much of a new candidate memory `g_t` to write into the cell state. The **output gate** `o_t` decides how much of the updated cell state to expose in the new hidden state.\n\nThe update has a simple additive core: `c_t = f_t * c_{t-1} + i_t * g_t`, and then `h_t = o_t * tanh(c_t)`. The candidate `g_t` is usually computed with tanh, while the gates use sigmoid. The cell state is updated by multiplication and addition rather than a full matrix multiplication and squashing function. When the forget gate stays near 1, information can flow along the cell state across many steps with little change. This additive path is why gradients can travel farther in an LSTM than in a plain RNN. The gating is learned from data: the network discovers when to remember a name, when to forget an old topic and when to reveal stored information in its output.\n\nThis explanation treats the gates as switches, which is the right first mental model. In detail, each gate is a small neural layer with its own weights and bias, trained with the rest of the network. An LSTM layer therefore has four sets of weights and more parameters than a plain RNN, but it is still sequential.",
+    "### GRU, use cases and the road to attention\n\nA **Gated Recurrent Unit**, or GRU, is a lighter alternative to the LSTM. It uses two gates instead of three: an update gate that decides how much of the old hidden state to keep, and a reset gate that decides how much of the old state to use when forming a new candidate. Because the update gate plays the role of both the forget and input gates, a GRU has fewer parameters and is often faster to train.\n\nRecurrent models are useful whenever the data is an ordered stream. Time-series forecasting predicts future sales, traffic, temperature or energy use from past readings. Before transformers, RNNs and LSTMs were the standard for machine translation, sentiment analysis and language modeling, and they still appear in streaming applications where low latency and small memory matter. In those settings, each new reading arrives in order, and the model can update its hidden state without reprocessing the whole history.\n\nThe main limitation of RNNs is the fixed-size hidden state. To answer a question about a long document, the model must compress everything into one vector, and important details can be lost. The sequential loop also makes training slower than a model that processes all positions at once. **Attention** addresses both problems: instead of passing everything through a hidden state, a model lets each output position look directly at every input position and learn which ones matter. The transformer architecture builds entirely on attention and can process a whole sequence in parallel. RNNs are still used for specialized roles such as streaming signals, small-data forecasting and hybrid models."
+  ],
+  "workedExample": {
+    "title": "Run a tiny RNN step by step",
+    "scenario": "Imagine a very small RNN with a single number as its hidden state. At each time step it computes `h_new = tanh(0.8 * x + 0.6 * h_old + 0.1)`, starting with `h_old = 0`. The input sequence is three numbers: 1, 2 and 3. You will run the same formula three times, print the hidden state after each step, and see how the memory carries information forward.",
+    "steps": [
+      "Start with the hidden state at 0, which represents an empty memory before any input is read.",
+      "For the first input, 1, plug it into the recurrence with the old hidden state 0 and apply tanh to the result.",
+      "Use that new hidden state as the old state for input 2, and repeat the same calculation with the same weights.",
+      "Repeat once more for input 3, printing each hidden state rounded to three decimals.",
+      "Compare the three outputs. The later values depend on all earlier inputs because the hidden state feeds into the next step."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\ndef rnn_step(x, h_prev, w_x=0.8, w_h=0.6, b=0.1):\n    return math.tanh(w_x * x + w_h * h_prev + b)\n\nh = 0.0\nfor step, x in enumerate([1.0, 2.0, 3.0], start=1):\n    h = rnn_step(x, h)\n    print(step, round(h, 3))\n\n# 1 0.716\n# 2 0.972\n# 3 0.996"
+    },
+    "result": "The hidden state becomes 0.716 after input 1, 0.972 after input 2 and 0.996 after input 3. Each value is computed with the same two weights, 0.8 and 0.6, yet the results differ because the old hidden state is different each time. After step 2, the value 0.972 carries information from both 1 and 2, so the memory is not just the current input. The tanh function squashes values into the range -1 to 1, which keeps the hidden state bounded. Because the inputs are positive and growing, the state quickly approaches 1; with different weights or inputs it could shrink toward 0 or swing negative. This tiny example is a single RNN neuron, while real RNNs use vectors of hundreds of hidden states and matrix weights."
+  },
+  "exercise": {
+    "prompt": "Part 1: An RNN uses `h_t = tanh(0.5 * x_t + 0.5 * h_{t-1})` and starts at `h_0 = 0`. Trace it by hand for the inputs `[2.0, 0.0]`. Compute and print `h_1` and `h_2`, rounded to three decimals.\n\nPart 2: An LSTM has previous cell state `c = 2.0`, forget gate `f = 0.5`, input gate `i = 1.0`, candidate memory `g = 3.0` and output gate `o = 0.5`. Use `c_new = f * c + i * g` and `h_new = o * tanh(c_new)`. Compute the new cell state and hidden state, rounded to three decimals, and say in one sentence what happens to the old memory if the forget gate were 0.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\n# Part 1: RNN trace\nh = 0.0\nfor x in [2.0, 0.0]:\n    h = ...  # TODO: tanh(0.5 * x + 0.5 * h)\n    print(round(h, 3))\n\n# Part 2: LSTM cell update\nc_prev = 2.0\nf = 0.5\ni = 1.0\ng = 3.0\no = 0.5\nc_new = ...  # TODO: f * c_prev + i * g\nh_new = ...  # TODO: o * math.tanh(c_new)\nprint(round(c_new, 3), round(h_new, 3))"
+    },
+    "hints": [
+      "For Part 1, the first step uses `h = 0`: `tanh(0.5 * 2.0 + 0.5 * 0)` equals `tanh(1.0)`.",
+      "For the second step, use the hidden state from the first step, not zero. The new input is 0, so the old memory is the only thing driving the result.",
+      "For Part 2, multiply the forget gate by the old cell state and add the input gate times the candidate. Then pass the new cell state through tanh and multiply by the output gate.",
+      "If the forget gate were 0, the term `f * c_prev` would be 0, so the old cell state would be completely erased."
+    ],
+    "solution": "Part 1: The first step is `tanh(0.5 * 2.0 + 0.5 * 0) = tanh(1.0) = 0.762` (rounded). The second step uses `h = 0.761594` and input 0, so it is `tanh(0 + 0.5 * 0.761594) = tanh(0.380797) = 0.363` (rounded). Even though the second input is 0, the hidden state is not 0, because the memory from the first step is carried forward.\n\nPart 2: The new cell state is `0.5 * 2.0 + 1.0 * 3.0 = 1.0 + 3.0 = 4.0`. The new hidden state is `0.5 * tanh(4.0) = 0.5 * 0.999329 = 0.499665`, which rounds to 0.500. If the forget gate were 0, then `f * c_prev` would be 0 and the old memory would be completely erased, leaving only the new candidate contribution.\n\nSolution code:\n\n```python\nimport math\n\nh = 0.0\nfor x in [2.0, 0.0]:\n    h = math.tanh(0.5 * x + 0.5 * h)\n    print(round(h, 3))          # 0.762 then 0.363\n\nc_prev, f, i, g, o = 2.0, 0.5, 1.0, 3.0, 0.5\nc_new = f * c_prev + i * g\nh_new = o * math.tanh(c_new)\nprint(round(c_new, 3), round(h_new, 3))  # 4.0 0.5\n```"
+  },
+  "mistakes": [
+    "Shuffling the time steps of a sequence. Reordering destroys the pattern the model is supposed to learn, so keep the order and shuffle whole sequences instead.",
+    "Splitting time-series data randomly into train and test sets. Use an earlier time range for training and a later range for testing, otherwise future information leaks into training.",
+    "Thinking the hidden state is just the current output. It is a summary of the whole history so far and feeds into every future step.",
+    "Expecting an RNN to remember arbitrary long sequences. Plain RNNs suffer from vanishing gradients, and even LSTMs have limits on how far back useful information travels.",
+    "Forgetting to clip gradients when training recurrent networks. Exploding gradients can make the loss jump to huge values or become not a number.",
+    "Carrying a hidden state between unrelated batches when training in a framework like PyTorch. Detach it or reset it so gradients do not leak across separate sequences and waste memory.",
+    "Believing LSTMs completely solve vanishing gradients. They help a lot, but very long-range dependencies are still hard, and attention handles them more directly."
+  ],
+  "diagram": "flowchart LR\n  X1[Input at step 1] --> H1[Hidden state 1]\n  H1 --> H2[Hidden state 2]\n  X2[Input at step 2] --> H2\n  H2 --> H3[Hidden state 3]\n  X3[Input at step 3] --> H3\n  H1 --> Y1[Output 1]\n  H2 --> Y2[Output 2]\n  H3 --> Y3[Output 3]",
+  "diagramCaption": "An RNN reads one time step at a time. Each hidden state carries a summary of earlier inputs into the next step, and the same weights are reused throughout.",
+  "visualSteps": [
+    {
+      "title": "A sequence arrives one step at a time",
+      "description": "The model reads the first item, then the second, then the third. The order matters because each step can influence the next one.",
+      "diagram": "flowchart LR\n  A[Step 1 input] --> B[Step 2 input]\n  B --> C[Step 3 input]\n  C --> D[Prediction for the whole sequence]"
+    },
+    {
+      "title": "Unrolling an RNN through time",
+      "description": "Unrolling draws one copy of the RNN per step. The hidden state passes from left to right, while all copies share the same weights.",
+      "diagram": "flowchart LR\n  A[Input 1] --> B[RNN cell 1]\n  B --> C[Input 2]\n  C --> D[RNN cell 2]\n  D --> E[Input 3]\n  E --> F[RNN cell 3]\n  F --> G[Output layer]"
+    },
+    {
+      "title": "What the LSTM gates control",
+      "description": "The forget gate removes old memory, the input gate adds new memory to the cell state, and the output gate chooses what to expose as the hidden state.",
+      "diagram": "flowchart LR\n  A[Old cell state] --> B[Forget gate]\n  B --> C[Cell state update]\n  D[New input] --> E[Input gate]\n  E --> C\n  C --> F[Output gate]\n  F --> G[New hidden state]\n  C --> H[New cell state]"
+    }
+  ],
+  "glossary": [
+    { "term": "Sequence", "definition": "An ordered list of items, such as words, audio samples or daily prices, where the order carries information." },
+    { "term": "Time step", "definition": "One position in a sequence, such as one word or one sensor reading processed at a particular moment." },
+    { "term": "Recurrence", "definition": "A computation that feeds its previous result back into the next step, as an RNN reuses its hidden state." },
+    { "term": "Hidden state", "definition": "A vector of numbers an RNN carries through time that summarizes the sequence seen so far." },
+    { "term": "Unrolling", "definition": "Drawing an RNN as one copy per time step connected in a chain, which makes training through time easier to see." },
+    { "term": "Backpropagation through time", "definition": "Applying backpropagation to an unrolled RNN, sending gradients backward from later time steps to earlier ones." },
+    { "term": "Vanishing gradient", "definition": "When gradients become extremely small as they pass through many steps, making early parts of a sequence hard to learn." },
+    { "term": "Exploding gradient", "definition": "When gradients grow extremely large through many steps and make training unstable." },
+    { "term": "Gradient clipping", "definition": "A technique that caps the size of gradients so they cannot explode during training." },
+    { "term": "LSTM", "definition": "Long Short-Term Memory, a recurrent network with a cell state and gates that help it keep or discard information over time." },
+    { "term": "Cell state", "definition": "The long-term memory vector inside an LSTM that runs through time and is updated by gates." },
+    { "term": "Gate", "definition": "A learned switch that outputs values between 0 and 1 to control how much information flows through a network path." },
+    { "term": "GRU", "definition": "Gated Recurrent Unit, a simpler recurrent network with update and reset gates and fewer parameters than an LSTM." },
+    { "term": "Attention", "definition": "A mechanism that lets a model look directly at all positions in a sequence and learn which ones matter, instead of relying only on a hidden state." }
+  ],
+  "resources": [
+    { "title": "Understanding LSTM Networks", "url": "https://colah.github.io/posts/2015-08-Understanding-LSTMs/", "type": "article", "note": "A gentle, widely read visual explanation of RNNs, LSTM gates and cell state." },
+    { "title": "The Unreasonable Effectiveness of Recurrent Neural Networks", "url": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/", "type": "article", "note": "A classic practical post that shows RNNs learning text and explains their behavior with examples." },
+    { "title": "Dive into Deep Learning: Recurrent Neural Networks", "url": "https://d2l.ai/chapter_recurrent-neural-networks/index.html", "type": "book", "note": "A free textbook chapter covering sequence data, RNNs, backpropagation through time and practical code." },
+    { "title": "PyTorch LSTM documentation", "url": "https://pytorch.org/docs/stable/generated/torch.nn.LSTM.html", "type": "docs", "note": "Official reference for LSTM layers, including the input and hidden state shapes and gate equations." },
+    { "title": "Stanford CS224n: Natural Language Processing with Deep Learning", "url": "https://web.stanford.edu/class/cs224n/", "type": "course", "note": "Lectures and materials on sequence models, attention and language processing with deep learning." },
+    { "title": "The Illustrated Transformer", "url": "https://jalammar.github.io/illustrated-transformer/", "type": "article", "note": "A clear visual explanation of attention and transformers, the models that largely replaced RNNs for text." }
+  ],
+  "prerequisites": ["neural-networks"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Which of these is sequential data where order matters most?",
+      "choices": ["A single photograph of a building", "A list of stock prices over one week", "A spreadsheet column of independent house sizes", "A folder of unrelated file names"],
+      "answer": 1,
+      "explanation": "Stock prices form a sequence where yesterday's price affects the meaning of today's. The order of the readings matters, unlike an unordered column of house sizes."
+    },
+    {
+      "id": "q2",
+      "question": "What does the hidden state of an RNN hold?",
+      "choices": ["A summary of the sequence seen so far", "The final loss of the model", "The list of filters in a convolution", "The learning rate for each step"],
+      "answer": 0,
+      "explanation": "The hidden state is a vector that compresses the history up to the current time step. It passes into the next step so earlier information can influence later predictions."
+    },
+    {
+      "id": "q3",
+      "question": "In a simple RNN, what is shared across all time steps?",
+      "choices": ["The input sequence", "The random seed", "The output labels", "The weight matrices"],
+      "answer": 3,
+      "explanation": "The same weight matrices are reused at every time step. This lets the network handle different sequence lengths with a fixed number of parameters."
+    },
+    {
+      "id": "q4",
+      "question": "What is backpropagation through time?",
+      "choices": ["Training a model by replaying recorded stock trades", "Sliding a filter across a sequence to make a feature map", "Running backpropagation on the RNN unrolled across time steps", "Sorting training examples by their date"],
+      "answer": 2,
+      "explanation": "Backpropagation through time applies backpropagation to the unrolled RNN. Gradients flow backward from later time steps to earlier ones through the shared weights."
+    },
+    {
+      "id": "q5",
+      "question": "What does the vanishing gradient problem mean for an RNN?",
+      "choices": ["The model saves too much memory", "Gradients from early steps become very small so early information is hard to learn", "The inputs become negative and are removed", "The hidden state grows without limit at every step"],
+      "answer": 1,
+      "explanation": "When gradients are multiplied by small numbers over many steps, they shrink toward zero. The network then struggles to learn dependencies between distant time steps."
+    },
+    {
+      "id": "q6",
+      "question": "Which is a common practical fix for exploding gradients?",
+      "choices": ["Increase the learning rate", "Remove the activation functions", "Shuffle the time steps", "Clip gradients to a maximum size"],
+      "answer": 3,
+      "explanation": "Gradient clipping rescales gradients that are too large, keeping updates stable. The direction of the update is kept while its size is capped."
+    },
+    {
+      "id": "q7",
+      "question": "What extra memory path does an LSTM have compared with a plain RNN?",
+      "choices": ["A cell state that runs through time with gates controlling what is kept", "A convolution kernel applied to each word", "A second output layer only for images", "A fixed list of all training labels"],
+      "answer": 0,
+      "explanation": "An LSTM keeps a cell state that is updated by forget, input and output gates. This additive memory path helps information and gradients travel across more time steps."
+    },
+    {
+      "id": "q8",
+      "question": "If the forget gate outputs 0 for some part of the old cell state, what happens?",
+      "choices": ["The input is doubled", "The output gate turns off", "That old information is completely erased", "The hidden state becomes a probability"],
+      "answer": 2,
+      "explanation": "The forget gate multiplies the old cell state. A value of 0 sets that part of the memory to zero, so the old information is completely removed."
+    },
+    {
+      "id": "q9",
+      "question": "How is a GRU usually different from an LSTM?",
+      "choices": ["A GRU has no hidden state", "A GRU uses fewer gates and often has fewer parameters", "A GRU only works on images", "A GRU cannot be trained with backpropagation"],
+      "answer": 1,
+      "explanation": "A GRU combines the roles of some LSTM gates into update and reset gates. It has fewer parameters and is often faster, while performing similarly on many tasks."
+    },
+    {
+      "id": "q10",
+      "question": "Why did attention and transformers largely replace RNNs for long text?",
+      "choices": ["Attention cannot use word order", "RNNs cannot process text at all", "Attention needs no training data", "Attention looks directly at all positions and can train in parallel instead of step by step"],
+      "answer": 3,
+      "explanation": "Attention gives each position direct access to every other position and does not require a sequential loop. That helps with long-range dependencies and makes training much more parallel."
+    },
+    {
+      "id": "q11",
+      "question": "What range of values does the tanh function produce?",
+      "choices": ["Values between -1 and 1", "Values between 0 and 1 only", "Any positive number", "Only 0 or 1"],
+      "answer": 0,
+      "explanation": "Tanh squashes any input into the range from -1 to 1. RNNs and LSTMs often use it to keep hidden states and candidate memories bounded."
+    },
+    {
+      "id": "q12",
+      "question": "Which task is a natural fit for an RNN or LSTM?",
+      "choices": ["Detecting edges in a fixed-size photo", "Sorting a list of names alphabetically", "Forecasting tomorrow's temperature from the last few days of readings", "Compressing a single image into fewer colors"],
+      "answer": 2,
+      "explanation": "Forecasting from past readings is a time-series problem where order matters and each value depends on earlier ones. That is exactly the structure recurrent networks are designed for."
+    }
+  ]
+}

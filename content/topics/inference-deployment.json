@@ -1,0 +1,196 @@
+{
+  "slug": "inference-deployment",
+  "title": "Inference and Deployment",
+  "area": "production-safety",
+  "level": "intermediate",
+  "minutes": 55,
+  "summary": "Learn how trained models become reliable products: latency and throughput, batching, KV cache memory, quantization, serving options, streaming, autoscaling, release patterns, monitoring and cost control.",
+  "whyItMatters": [
+    "A trained model creates no value until it answers real requests. **Inference** is the step where a finished model is used to produce outputs for new inputs. For a chat assistant, that means every reply a user sees. For a translation tool, it means every translated sentence. Training happens in a lab and can take hours or weeks; inference happens thousands of times per second and is judged in milliseconds.",
+    "Production has rules that a notebook ignores. Users expect quick first words, the service must stay up under bursts, and every token costs money. A model that gives perfect answers but takes twenty seconds, crashes under load or costs too much per request is not useful. Teams also need to release changes safely, watch for quality drops and protect private data.",
+    "This lesson builds the mental model you need to reason about these trade-offs. You will learn how to measure latency and throughput correctly, why batching and the KV cache matter, how quantization shrinks models, which serving tools exist, and how to run a deployment with queues, timeouts, canaries, monitoring and cost limits. The goal is not to memorize vendor names; it is to ask the right questions when a model moves from a demo to real traffic."
+  ],
+  "simple": [
+    "**Inference** means using a trained model to produce an output. A model has **weights**, the numbers it learned during training. Training adjusts those weights using examples; inference keeps the weights fixed and only runs the model forward on a new input. Large language models generate text one **token** at a time. A token is a small piece of text, often a word or part of a word. Each new token depends on all the earlier tokens, so the model repeats its work in a loop: predict one token, add it to the input, predict the next.",
+    "**Latency** is how long one request takes. For a chat model, we split it into two parts. **Time to first token** (TTFT) is the wait from sending the request until the first token appears. It includes waiting in a queue and reading the prompt. **Per-token latency** is the time between the next tokens as the answer streams out. People also care about **percentiles**: p50 is the middle request, p95 is the slow request that 95 out of 100 requests beat, and p99 is even slower. Averages hide the slow tail, so production teams watch p95 and p99. **Throughput** is how much work the system finishes in a period, such as requests per second or output tokens per second. Bigger batches usually raise throughput but can add waiting time, so latency and throughput pull against each other.",
+    "**Batching** means grouping several requests and running them through the model together. A GPU is good at doing the same math on many inputs at once, so a batch can produce more tokens per second than running requests one by one. With **fixed batching**, the server waits until it has a full batch or a short timer expires, which can add queue delay. **Continuous batching** is smarter: it checks the batch after every generated token, removes finished requests and adds newly arrived ones, so the GPU stays busy without making every request wait for a full batch.",
+    "The **KV cache** is the model's short-term memory during inference. In a transformer, each token builds 'key' and 'value' vectors that later tokens need to attend to. Recomputing them for every new token would be wasteful, so the server stores them in GPU memory. That cache grows with the prompt length and the number of active requests. GPU memory during serving holds the model **weights**, the KV cache and small temporary **activations**. A seven-billion-parameter model in 16-bit precision needs about 14 GB just for weights, before any cache. Running out of memory limits how many users you can serve at once.",
+    "Three common ways to make inference cheaper are **quantization**, **distillation** and **pruning**. Quantization stores weights in fewer bits, for example going from 16-bit floats (FP16) to 8-bit or 4-bit integers (INT8 or INT4), which cuts memory use and often speeds up token generation. Distillation trains a smaller 'student' model to copy the behavior of a larger 'teacher'. Pruning removes weights or blocks that contribute little. All three can reduce quality, so each change needs an evaluation on real test cases, not just a smaller file size.",
+    "There are two broad serving choices. A **managed API** lets a provider host the model for you, which is quick to start and easy to scale but gives less control and sends data to a third party. **Self-hosting** means running the model on your own GPUs with tools such as vLLM, Hugging Face Text Generation Inference (TGI), NVIDIA Triton or ONNX Runtime, while Ollama is popular for local experiments on a laptop. Self-hosting gives control over hardware, privacy and cost, but you own the operations. Responses are usually **streamed**: the server sends each token as soon as it is ready instead of waiting for the whole answer. The total time is similar, but the user sees progress sooner. Real systems add **autoscaling**, **queues** for bursts, timeouts, careful retries and **backpressure** when demand exceeds capacity. Releases are tested with shadow, canary or A/B patterns, and monitoring tracks latency, errors, cost and answer quality. Cost control comes from capping output length, caching repeated requests, choosing smaller models when they are good enough, and setting budgets. Privacy controls redact personal data and limit what is logged, while **guardrails** filter unsafe inputs and outputs."
+  ],
+  "deep": [
+    "### Measuring latency and throughput correctly\n\nA service level objective (SLO) is a target such as 'p95 time to first token under 800 ms'. To check it, you need to know where the time goes. Queue wait is the time spent before a worker starts the request. **Prefill** reads all input tokens in parallel and builds the KV cache; it is usually limited by compute and dominates TTFT for long prompts. **Decode** then generates one token per step, reading the weights and KV cache each time. Decode is often limited by memory bandwidth, which is how quickly the GPU can move numbers from memory to its calculators, not by raw math speed. This is why batching helps so much: one read of the weights can serve several requests at once.\n\nEnd-to-end latency is roughly `TTFT + (output tokens - 1) × per-token latency`. Percentiles come from a full distribution or a histogram, not from averaging the p95 values of tiny windows. The tail is caused by long prompts, long outputs, queueing, batching, background jobs and retries. Load tests should use a realistic mix of prompt and output lengths, then ramp up traffic until the latency SLO breaks; the throughput at that point is the real capacity. Closed-loop tests, where a fixed number of users wait for each answer, hide slowdowns because they send less traffic when the server gets slow. Open-loop tests keep arrivals steady and expose queueing delay.\n\nA useful identity is Little's law: average requests in flight equals arrival rate times average latency. At 10 requests per second and 2 seconds per request, about 20 requests are being processed. That number tells you how much concurrency, KV cache and GPU memory to budget.",
+    "### Batching, KV cache and GPU memory\n\nWith fixed batching, the scheduler waits for a batch to fill or for a timer to expire, then runs the whole batch to completion. Short requests in the batch sit idle while long ones finish. Continuous batching, also called iteration-level scheduling, makes the join and leave decisions at every decode step. Finished sequences leave and waiting ones enter, which raises utilization and keeps queues short. Batching does not make each request free: a larger batch can slightly slow each decode step and adds queue time for late arrivals. The right setting depends on whether users need the lowest latency or the highest throughput.\n\nThe KV cache is where long contexts and high concurrency collide. A rough formula for the cache per token is `2 × layers × KV heads × head size × bytes per number`. Take a model with 32 layers, 8 key/value heads, head size 128 and FP16 numbers: `2 × 32 × 8 × 128 × 2` bytes comes to 128 KiB per token per request. A 4,096-token request therefore needs about 512 MiB of cache. Multiply that by many concurrent long requests and the cache can match or exceed the weights. Modern servers store the cache in fixed-size pages, much like virtual memory, so a request does not reserve memory for its maximum possible length. Prefix caching goes further: requests that share the same system prompt can reuse the cached keys and values.\n\nThe total GPU memory budget is weights plus KV cache plus activations and workspace plus runtime overhead. A 7B model needs about 14 GB of weights at FP16, about 7 GB at INT8 and about 3.5 GB at INT4, with extra room for everything else and for spikes. Always leave headroom: an out-of-memory crash produces errors for every user on that worker. Useful telemetry includes GPU memory in use, KV cache utilization, running and waiting requests, and tokens per second.",
+    "### Making models cheaper: quantization, distillation and pruning\n\n**Quantization** replaces high-precision numbers with low-precision ones. Many served models use weight-only quantization: the weights are stored in INT8 or INT4, then converted on the fly for math in a higher precision. This shrinks the model and reduces the memory bandwidth each token needs, which is exactly the bottleneck during decode. Four-bit quantization can cut weight memory to roughly a quarter of FP16. The risk is quality loss, especially on reasoning, math and rare languages. Some formats need calibration data to choose quantization scales, and speedups only appear when the GPU has efficient kernels for that format. Always compare against the FP16 baseline on a fixed evaluation set, and watch both average and worst-case quality.\n\n**Distillation** trains a small student model on outputs from a larger teacher, using either the teacher's probabilities or its generated text. The student can be much cheaper to serve and can be specialized for one task, but it inherits the teacher's mistakes and usually cannot match the teacher's full range. **Pruning** removes weights or whole structures such as attention heads or layers. Unstructured pruning often creates sparse matrices that standard hardware does not speed up, while structured pruning can reduce compute but usually needs fine-tuning to recover quality. Treat all three as experiments: measure latency under realistic batches, measure memory, and measure quality before switching production traffic.",
+    "### Serving, reliability and safe releases\n\nA typical architecture has an API gateway for authentication, rate limits and request validation, a queue for bursts, and inference workers that run the batching scheduler and hold the KV cache. Autoscaling should watch the signals that predict queueing, such as queue depth, running requests, GPU utilization and KV cache use, not CPU alone. Large models can take minutes to load, so fast scaling needs warm pools or pre-pulled containers. Every hop needs a timeout: queue wait, time to first token and total generation. Retries are safe only when a request is idempotent, meaning repeating it has no extra side effect. Retry a small number of times with exponential backoff and random jitter, and stop after a retry budget is used, otherwise a brief outage turns into a retry storm that keeps the service down.\n\nA bounded queue is how you apply **backpressure**: when the queue is full, reject new work early with a 429 or 503 response so clients slow down instead of waiting forever. Rate limits per user or tenant protect shared capacity, and a circuit breaker stops sending traffic to a failing replica. When streaming a response, a disconnect should cancel generation so the GPU is freed, and an error after the stream starts must be sent as an error event because the HTTP status cannot change.\n\nReleases should reduce blast radius. **Shadow** deployment mirrors live traffic to the new version and logs its outputs without showing them to users; it costs extra compute and only works when side effects are avoided. **Canary** sends a small share of live traffic, compares latency, errors and quality, then ramps up if metrics hold. **A/B testing** splits users to learn which version performs better on business outcomes, which needs enough traffic and statistical care. **Blue-green** keeps two complete environments and switches the router for a quick rollback. Before any of these, run offline evaluations and regression tests on a fixed set of cases, and have a rollback plan ready.",
+    "### Observability, cost, privacy and guardrails\n\nMonitoring has four layers. Service metrics cover request rate, error types, timeouts, queue depth and latency percentiles by model and prompt length. Resource metrics cover GPU utilization, memory, KV cache usage and out-of-memory events. Cost metrics cover input and output tokens, cache hit rate and cost per request and per day. Quality metrics come from sampled evaluations, judge models, human review and user feedback such as thumbs up or down. Track all of them by model version and prompt version, because a change in either can explain a shift in quality or cost. Collect traces with a request id and stage timings, but redact sensitive text before logging.\n\nFor a managed API, `cost = input tokens × input price + output tokens × output price`, and output tokens are often the larger term because they dominate. For self-hosting, cost is GPU-hours times the hourly price, so cost per request equals hourly cost divided by sustained requests per hour; idle replicas still cost money. Control cost by capping output length, trimming prompts, routing simple tasks to smaller models, caching repeated answers, batching non-urgent jobs and setting per-user budgets or alerts. A caching layer can use exact match on the full request, or similarity search for near-duplicates, but similarity caches need a strict threshold and testing because a close-looking prompt can still need a different answer. Never cache private responses across users.\n\nPrivacy and safety belong in the deployment design, not after launch. Minimize collected data, redact personal information, encrypt it in transit and at rest, limit who can read logs, set retention and deletion rules, and respect data residency requirements. Guardrails check inputs and outputs: they block prompt injection attempts, filter harmful content, detect leaked personal data and enforce tool permissions. Guardrails add latency and can wrongly block valid requests, so test them like any other model component. Keep a human in the loop for high-risk actions, and make sure every automated action has limits."
+  ],
+  "workedExample": {
+    "title": "Estimate tail latency, throughput and request cost",
+    "scenario": "You measured 20 chat requests in milliseconds on one serving worker. Most finish in about half a second, but two are much slower. You also know one request uses 800 input tokens and 250 output tokens, and the example provider price is $0.50 per million input tokens and $1.50 per million output tokens. Compute the mean, p50, p95 and max latency, estimate throughput with 4 parallel requests, and find the cost of 1,000 requests.",
+    "steps": [
+      "Sort the 20 latency values and read the nearest-rank percentile: for p95 with 20 requests, the rank is ceil(0.95 × 20) = 19, so the 19th sorted value is p95.",
+      "Compute the mean latency and compare it with p50 and p95 to see how much the two slow requests pull the average up.",
+      "Estimate throughput from Little's law: with 4 requests in flight and mean latency in seconds, throughput is 4 divided by the mean latency in seconds.",
+      "Compute the cost of one request from the token counts and prices, then multiply by 1,000.",
+      "Read the printed numbers and decide whether a p95 SLO would pass or fail."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\nlatencies_ms = [420, 380, 510, 600, 450, 390, 500, 1200, 470, 430,\n                480, 520, 410, 450, 390, 560, 470, 440, 490, 3000]\n\ndef nearest_rank(values, p):\n    ordered = sorted(values)\n    rank = math.ceil(p * len(ordered))\n    return ordered[rank - 1]\n\nmean = sum(latencies_ms) / len(latencies_ms)\nprint(f\"requests: {len(latencies_ms)}\")\nprint(f\"mean latency: {mean:.0f} ms\")\nprint(f\"p50 latency: {nearest_rank(latencies_ms, 0.50):.0f} ms\")\nprint(f\"p95 latency: {nearest_rank(latencies_ms, 0.95):.0f} ms\")\nprint(f\"max latency: {max(latencies_ms)} ms\")\n\ninput_tokens = 800\noutput_tokens = 250\nprice_in_per_million = 0.50   # example price in dollars\nprice_out_per_million = 1.50  # example price in dollars\ncost = (input_tokens * price_in_per_million + output_tokens * price_out_per_million) / 1_000_000\nprint(f\"cost per 1000 requests: ${cost * 1000:.2f}\")\n\nmean_seconds = mean / 1000\nconcurrency = 4\nprint(f\"throughput with {concurrency} parallel requests: {concurrency / mean_seconds:.1f} req/s\")"
+    },
+    "result": "The output is: 20 requests, mean latency 628 ms, p50 470 ms, p95 1200 ms, max 3000 ms, cost per 1000 requests $0.78, and throughput 6.4 requests per second with 4 parallel requests. The mean sits far above p50 because two slow requests (1200 ms and 3000 ms) pull it up. That is why a table showing only the average would look acceptable while one in twenty users waits at least 1.2 seconds. If the SLO is p95 under 800 ms, this worker fails and you should look at queueing, batching or the slow outliers. Cost is `(800 × $0.50 + 250 × $1.50) / 1,000,000 = $0.000775` per request, or about $0.78 per thousand. Throughput is `4 / 0.628 ≈ 6.4` requests per second, which assumes the 4 requests truly run in parallel and ignores queueing; in practice, batch scheduling and long requests reduce it, so treat it as an optimistic upper bound."
+  },
+  "exercise": {
+    "prompt": "A support chatbot logged these 20 response times in milliseconds, already sorted: `[300, 350, 400, 450, 500, 550, 600, 650, 700, 800, 900, 1100, 1500, 2500, 3500, 4000, 4200, 5000, 5200, 6000]`.\n\nPart 1: Using the nearest-rank method, compute p50 and p95 latency.\nPart 2: Estimate throughput in requests per second with 8 requests in flight, using the mean latency.\nPart 3: One request uses 1,200 input tokens and 300 output tokens. At $0.25 per million input tokens and $0.75 per million output tokens, compute the cost per request and the cost for 1,000,000 requests.\n\nPrint each result clearly.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\nlatencies_ms = [300, 350, 400, 450, 500, 550, 600, 650, 700, 800,\n                900, 1100, 1500, 2500, 3500, 4000, 4200, 5000, 5200, 6000]\n\n# TODO: nearest-rank percentile function\n# TODO: compute mean latency in seconds\n# TODO: compute throughput with 8 requests in flight\n# TODO: compute cost per request and total for 1,000,000 requests\n# TODO: print p50, p95, throughput and both costs"
+    },
+    "hints": [
+      "Nearest rank: sort the values, compute rank = ceil(p × n), and return the item at index rank − 1. With n = 20, p50 uses rank 10 and p95 uses rank 19.",
+      "The mean is the sum divided by 20. Throughput with 8 parallel requests equals 8 divided by the mean latency in seconds.",
+      "Cost per request = (input_tokens × input_price + output_tokens × output_price) / 1,000,000. For 1,000,000 requests, multiply the per-request cost by 1,000,000."
+    ],
+    "solution": "The mean latency is 39,200 / 20 = 1,960 ms, or 1.96 seconds.\n\nPart 1: p50 has rank ceil(0.50 × 20) = 10, so the 10th sorted value is 800 ms. p95 has rank ceil(0.95 × 20) = 19, so the 19th sorted value is 5,200 ms. Notice how far p95 is from the mean and from p50: the slowest requests dominate the tail.\n\nPart 2: Throughput = 8 / 1.96 ≈ 4.1 requests per second. That assumes 8 requests are truly in flight at once with the mean latency; bursts and long requests make real throughput lower.\n\nPart 3: Cost per request = (1,200 × 0.25 + 300 × 0.75) / 1,000,000 = (300 + 225) / 1,000,000 = $0.000525. For 1,000,000 requests the cost is $525.00. Output tokens cost more per token here, so capping answer length is a strong cost lever.\n\n```python\nimport math\n\nlatencies_ms = [300, 350, 400, 450, 500, 550, 600, 650, 700, 800,\n                900, 1100, 1500, 2500, 3500, 4000, 4200, 5000, 5200, 6000]\n\ndef nearest_rank(values, p):\n    ordered = sorted(values)\n    rank = math.ceil(p * len(ordered))\n    return ordered[rank - 1]\n\nmean_seconds = sum(latencies_ms) / len(latencies_ms) / 1000\np50 = nearest_rank(latencies_ms, 0.50)\np95 = nearest_rank(latencies_ms, 0.95)\nthroughput = 8 / mean_seconds\ncost_per_request = (1200 * 0.25 + 300 * 0.75) / 1_000_000\n\nprint(f\"p50: {p50} ms, p95: {p95} ms\")\nprint(f\"throughput with 8 in flight: {throughput:.1f} req/s\")\nprint(f\"cost per request: ${cost_per_request:.6f}\")\nprint(f\"cost for 1,000,000 requests: ${cost_per_request * 1_000_000:.2f}\")\n# p50: 800 ms, p95: 5200 ms\n# throughput with 8 in flight: 4.1 req/s\n# cost per request: $0.000525\n# cost for 1,000,000 requests: $525.00\n```"
+  },
+  "mistakes": [
+    "Reporting only average latency and hiding the slow tail. Bad experiences cluster in the p95 and p99 requests that averages smooth away.",
+    "Estimating capacity from a single-user demo. Real load includes queueing, long prompts, concurrent users and retries that change both latency and throughput.",
+    "Sizing GPU memory from model weights alone. The KV cache grows with context length and concurrency and can exceed the weight memory during busy periods.",
+    "Turning on aggressive quantization without measuring quality. A smaller and faster model is not a win if it fails important test cases.",
+    "Retrying failed requests immediately and without limit. Tight retry loops multiply load on an overloaded service and can turn a brief blip into an outage.",
+    "Releasing a new model or prompt to all users at once without a canary, shadow test or rollback plan.",
+    "Leaving output length and cost unmonitored. Unbounded answers, repeated prompts and missing caches can quietly multiply the bill."
+  ],
+  "diagram": "flowchart TD\n  A[User sends a prompt] --> B[Gateway: auth, rate limits, queue]\n  B --> C[Serving engine with continuous batching]\n  C --> D[Model on GPU: weights and KV cache]\n  D --> E[Stream tokens to user]\n  D --> F[Metrics: latency, tokens, errors, cost]\n  E --> G[Guardrails and redacted logging]\n  F --> H[Dashboards and alerts]\n  G --> H\n  H -->|SLO or quality problem| I[Roll back or scale up]\n  H -->|healthy| J[Keep serving]",
+  "diagramCaption": "A request path through a production LLM deployment, from gateway and batching to streaming, guardrails and monitoring. Monitoring feeds back into scaling and rollback decisions.",
+  "visualSteps": [
+    {
+      "title": "Training updates weights, inference uses them",
+      "description": "Training uses data to adjust the model's weights and then saves them. Inference loads those fixed weights and runs the model forward on each new input to produce an output.",
+      "diagram": "flowchart LR\n  A[Training data] --> B[Training loop updates weights]\n  B --> C[Saved model weights]\n  D[New user input] --> E[Inference forward pass with fixed weights]\n  C --> E\n  E --> F[Output tokens]"
+    },
+    {
+      "title": "Inside one LLM request",
+      "description": "The prompt is tokenized and processed in parallel during prefill, which fills the KV cache and sets the time to first token. Decode then generates one token per step using the cache until the answer ends.",
+      "diagram": "flowchart LR\n  A[Prompt] --> B[Tokenize prompt]\n  B --> C[Prefill prompt and fill KV cache]\n  C --> D[First token arrives: TTFT]\n  D --> E[Decode next token using KV cache]\n  E --> F{Answer finished?}\n  F -->|no| E\n  F -->|yes| G[Stream complete]"
+    },
+    {
+      "title": "Serving safely under load",
+      "description": "Bursts enter a bounded queue, continuous batching keeps the GPU busy, and responses stream under a timeout. When the queue is full, requests are rejected early so the system can recover.",
+      "diagram": "flowchart TD\n  A[Requests arrive in bursts] --> B[Bounded queue]\n  B -->|queue full| C[Reject early with 429 or 503]\n  B --> D[Continuous batching on GPU]\n  D --> E[Stream response with timeout]\n  E --> F[Monitor latency, errors, cost and quality]\n  F --> G[Scale replicas or roll back release]"
+    }
+  ],
+  "glossary": [
+    { "term": "Inference", "definition": "Using a trained model with fixed weights to produce outputs for new inputs, as opposed to training, which updates the weights." },
+    { "term": "Latency", "definition": "The time it takes to handle one request, often split into time to first token and the time between later tokens." },
+    { "term": "Time to first token", "definition": "The delay from sending a request until the first output token arrives, including queue wait and processing of the prompt." },
+    { "term": "Throughput", "definition": "How much work a system completes per unit of time, such as requests per second or output tokens per second." },
+    { "term": "Percentile", "definition": "A value that shows where a request ranks in a distribution; p95 is the latency that 95 percent of requests finish at or below." },
+    { "term": "Batching", "definition": "Grouping several requests so the model processes them together, which uses the hardware more efficiently." },
+    { "term": "Continuous batching", "definition": "A scheduling method that adds and removes requests at every generated token so finished requests leave and waiting ones start without draining the whole batch." },
+    { "term": "KV cache", "definition": "Stored key and value vectors for earlier tokens that speed up generation but consume GPU memory that grows with context length and concurrency." },
+    { "term": "Quantization", "definition": "Storing model weights in fewer bits, such as INT8 or INT4 instead of FP16, to reduce memory use and often speed up inference, with some risk to quality." },
+    { "term": "Distillation", "definition": "Training a smaller student model to imitate a larger teacher model so the smaller model is cheaper to serve." },
+    { "term": "Streaming response", "definition": "Sending output tokens to the user as they are generated instead of waiting until the entire answer is complete." },
+    { "term": "Autoscaling", "definition": "Automatically adding or removing serving replicas in response to demand signals such as queue depth and GPU usage." },
+    { "term": "Canary release", "definition": "Sending a small share of live traffic to a new version while comparing metrics and quality, then increasing the share if it looks safe." },
+    { "term": "Backpressure", "definition": "A way to slow or reject incoming work when a system is close to capacity so queues do not grow without limit and latency does not explode." }
+  ],
+  "resources": [
+    { "title": "vLLM Documentation", "url": "https://docs.vllm.ai/", "type": "docs", "note": "Official docs for a popular open-source serving engine, with clear material on continuous batching, paged attention, caching and deployment." },
+    { "title": "Hugging Face Text Generation Inference", "url": "https://huggingface.co/docs/text-generation-inference/index", "type": "docs", "note": "Documentation for a production LLM serving toolkit covering batching, streaming, quantization, sharding and monitoring." },
+    { "title": "NVIDIA: Mastering LLM Techniques: Inference Optimization", "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/", "type": "article", "note": "A readable technical overview of latency versus throughput, batching, KV cache, quantization and other inference optimizations." },
+    { "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention", "url": "https://arxiv.org/abs/2309.06180", "type": "paper", "note": "The paper behind vLLM that explains KV cache memory waste and how paged memory management improves serving throughput." },
+    { "title": "Ollama Documentation", "url": "https://docs.ollama.com/", "type": "docs", "note": "A simple way to run models locally for learning and prototyping, useful for comparing local inference with hosted APIs." },
+    { "title": "OWASP Top 10 for LLM Applications", "url": "https://genai.owasp.org/llm-top-10/", "type": "docs", "note": "A widely used checklist of LLM security risks that helps you add practical guardrails and privacy controls to a deployment." }
+  ],
+  "prerequisites": ["neural-networks", "llms"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is inference?",
+      "choices": ["Updating a model's weights from training examples", "Using a trained model to produce outputs for new inputs", "Collecting and labeling a new dataset", "Choosing the learning rate for a training run"],
+      "answer": 1,
+      "explanation": "Inference runs a trained model forward on new inputs while keeping its weights fixed. Updating weights from examples is training."
+    },
+    {
+      "id": "q2",
+      "question": "How does a large language model generate an answer token by token?",
+      "choices": ["It produces the whole answer in one step with no dependency between tokens", "It writes tokens in random order until the limit is reached", "It predicts one token at a time, and each new token depends on earlier tokens", "It writes only the first token and a grammar rule fills in the rest"],
+      "answer": 2,
+      "explanation": "LLM decoding is autoregressive: each next token is predicted from the prompt and all tokens generated so far, then added to the context for the next step."
+    },
+    {
+      "id": "q3",
+      "question": "What does time to first token measure?",
+      "choices": ["The total time to generate the full answer", "The average time between two output tokens", "The time to upload the model weights to the server", "The time from sending a request until the first output token arrives"],
+      "answer": 3,
+      "explanation": "Time to first token covers queueing and prompt processing up to the first generated token. The full answer also includes all later per-token decode steps."
+    },
+    {
+      "id": "q4",
+      "question": "Why do production teams watch p95 latency instead of only the average?",
+      "choices": ["p95 is always smaller than the average", "It shows how slow the slowest requests are, which the average can hide", "It measures throughput in tokens per second", "It removes the need to set timeouts"],
+      "answer": 1,
+      "explanation": "A few very slow requests can leave the average looking fine. p95 tells you the wait experienced by the slowest 5 percent of requests."
+    },
+    {
+      "id": "q5",
+      "question": "What makes continuous batching different from fixed batching?",
+      "choices": ["It waits until a batch is full before starting any request", "It runs every request on its own separate GPU", "It adds new requests to a running batch as steps finish so the GPU stays busy", "It caches answers so repeated questions skip the model"],
+      "answer": 2,
+      "explanation": "Continuous batching makes scheduling decisions at each decode step, removing finished sequences and admitting waiting ones instead of waiting for the whole batch to finish."
+    },
+    {
+      "id": "q6",
+      "question": "What is the main job of the KV cache during inference?",
+      "choices": ["It stores attention keys and values for earlier tokens so the model does not recompute them", "It stores the user's login credentials securely", "It compresses the model weights to four bits", "It keeps a permanent copy of every response for auditing"],
+      "answer": 0,
+      "explanation": "The KV cache keeps key and value vectors from earlier tokens so each new token can attend to them without repeating the work, at the cost of GPU memory."
+    },
+    {
+      "id": "q7",
+      "question": "What does quantizing a model from FP16 to INT4 usually do?",
+      "choices": ["Adds more layers to the model", "Trains a small model to copy a large one", "Removes complete attention heads", "Uses fewer bits per weight, reducing memory and often speeding inference, with some quality risk"],
+      "answer": 3,
+      "explanation": "Quantization stores weights at lower precision, which shrinks the model and reduces memory bandwidth needs. Quality must be checked because low-bit formats can hurt accuracy."
+    },
+    {
+      "id": "q8",
+      "question": "Which items share GPU memory during model serving?",
+      "choices": ["Only the model weights", "Only the KV cache", "Model weights, KV cache and temporary activations", "Only the input text"],
+      "answer": 2,
+      "explanation": "Weights take permanent space, the KV cache grows with context length and concurrency, and activations and workspace are needed while computing. All count toward the memory limit."
+    },
+    {
+      "id": "q9",
+      "question": "What is the main benefit of streaming responses?",
+      "choices": ["Users see the first words sooner even if the total time is similar", "It makes the model more accurate", "It removes the need for latency limits", "It guarantees zero cost"],
+      "answer": 0,
+      "explanation": "Streaming does not usually shorten total generation time, but it improves perceived latency because the user starts reading the answer while later tokens are still being generated."
+    },
+    {
+      "id": "q10",
+      "question": "A request to a model server times out. What is the best default retry behavior?",
+      "choices": ["Retry immediately in a tight loop until it succeeds", "Retry a limited number of times with exponential backoff and jitter, then fail cleanly", "Never retry any request", "Send copies of the request to every replica at once"],
+      "answer": 1,
+      "explanation": "Limited retries with growing delays and random jitter reduce pressure on an overloaded service, while a retry cap prevents retry storms and indefinite waits."
+    },
+    {
+      "id": "q11",
+      "question": "What is a canary release?",
+      "choices": ["Switching all users to the new version at once", "Running the new version silently beside the old one without returning its output", "Sending a small share of live traffic to the new version and comparing metrics before full rollout", "Testing the model only on a local laptop"],
+      "answer": 2,
+      "explanation": "A canary release exposes a small slice of real traffic to the new version, watches latency, errors and quality, and increases the share only if the metrics look safe. Silently mirroring traffic is a shadow deployment."
+    },
+    {
+      "id": "q12",
+      "question": "Which set of actions best controls inference cost?",
+      "choices": ["Log every prompt and response forever", "Disable timeouts to reduce engineering effort", "Always use the largest model for every request", "Cap output tokens, cache repeated requests and route simple work to smaller models"],
+      "answer": 3,
+      "explanation": "Cost is driven by tokens, request volume and model size. Limiting output length, reusing cached results and choosing smaller models for easy tasks reduce spending without removing timeouts or safety logs."
+    }
+  ]
+}

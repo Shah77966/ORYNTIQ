@@ -9,13 +9,22 @@ const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const TIMEOUT_MS = 25000;
 
-const { topics, errors } = loadTopicFiles();
+const { topics: allTopics, errors } = loadTopicFiles();
 if (errors.length > 0) {
   for (const entry of errors) {
     console.error(`[invalid] ${entry.file}: ${entry.issues.map((i) => i.message).join('; ')}`);
   }
   process.exit(1);
 }
+
+const requested = process.argv.slice(2).filter((arg) => !arg.startsWith('-'));
+const unknown = requested.filter((slug) => !allTopics.some((topic) => topic.slug === slug));
+if (unknown.length > 0) {
+  console.error(`Unknown topic slug(s): ${unknown.join(', ')}`);
+  process.exit(1);
+}
+const topics =
+  requested.length > 0 ? allTopics.filter((topic) => requested.includes(topic.slug)) : allTopics;
 
 const seen = new Map();
 for (const topic of topics) {

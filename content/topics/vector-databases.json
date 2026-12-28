@@ -1,0 +1,196 @@
+{
+  "slug": "vector-databases",
+  "title": "Vector Databases",
+  "area": "retrieval-rag",
+  "level": "intermediate",
+  "minutes": 45,
+  "summary": "Understand why vector search needs special indexes, how ANN methods trade accuracy for speed and memory, and how to choose between pgvector, FAISS and dedicated vector databases.",
+  "whyItMatters": [
+    "A RAG system or semantic search engine may hold millions of document embeddings. Every time a user asks a question, the app must find the stored vectors closest to the query vector. Comparing the query against every stored vector one by one is called brute-force search. It is exact and easy to write, and it quietly becomes too slow once the collection grows beyond a few hundred thousand vectors. Vector databases and vector indexes exist to make this lookup fast.",
+    "Speed is never free. Approximate nearest neighbor search returns almost the best matches by skipping most of the collection, which raises a design question: how much accuracy are you willing to trade for lower latency and lower memory cost? Teams that do not understand this trade-off either pay for a huge cluster they do not need or pick an index that misses the right document. Knowing the main index families, HNSW, IVF and product quantization, lets you read a configuration file and understand what each knob does.",
+    "You also do not always need a new database. If your app already runs PostgreSQL, the pgvector extension may be enough for a long time. If you have a few thousand vectors, a plain list in memory can be enough. This lesson gives you a clear view of the options, without hype, so you can pick the simplest tool that meets your latency, scale and filtering needs."
+  ],
+  "simple": [
+    "Suppose you have stored one million document vectors, each with 768 numbers. To answer a query, brute-force search computes cosine similarity between the query vector and every stored vector, then sorts the scores. That is one million comparisons, each touching 768 numbers, or about 768 million multiplications for a single query. Modern computers are fast, but doing this for many users at once still adds up. The cost grows directly with the number of vectors, the number of dimensions and the number of queries.",
+    "**Approximate nearest neighbor** (ANN) search speeds this up by building an **index**, a special data structure that lets the system skip most vectors. The word 'approximate' matters: the index may occasionally miss the exact closest vector, but it usually returns one that is nearly as good. Engineers measure this with **recall**, the fraction of true nearest neighbors that appear in the returned results. A well-tuned index often reaches 95 to 99 percent recall while being ten to a hundred times faster than brute force.",
+    "There are three main ideas behind vector indexes. **HNSW** builds a graph with several layers: the top layer has a few long links for jumping across the space, and lower layers add finer links, like driving on highways and then local streets. **IVF** (inverted file) groups vectors into clusters with k-means; a query checks only the nearest clusters. **Product quantization** (PQ) compresses each vector into a short code so millions of vectors fit in memory. These methods can be combined, and each trades some recall for speed or memory savings.",
+    "A normal relational database is built for exact matches, sorting and joining tables. It can store a vector as an array of numbers, but it has no built-in way to find the nearest vectors quickly. A **vector database** adds that ability: it stores vectors together with metadata and often the original text, and keeps an index that answers nearest neighbor queries fast. A **pgvector** setup sits in the middle: it is an extension that adds a vector column type and vector indexes to PostgreSQL, so you keep normal SQL while gaining vector search.",
+    "A typical record has an id, a vector, metadata and the original text. Metadata means extra fields such as source, title, date, category or user id. Queries usually ask for the top k most similar vectors, optionally filtered by metadata, for example only documents from the last year or only records the user is allowed to see. Records are created and changed with upserts, which insert a new row or update an existing one. If the embedding model changes, stored vectors must be recomputed and replaced.",
+    "Several tools cover different needs. **pgvector** works inside PostgreSQL. **FAISS** is a fast library you call from Python, not a server. **Chroma** is a lightweight option that runs locally. **Qdrant**, **Weaviate** and **Milvus** are dedicated vector databases, and **Pinecone** is a managed cloud service. The right choice depends on scale and team context: a prototype with a few thousand vectors can use an in-memory list or FAISS, a small production app already on PostgreSQL can start with pgvector, and a system with millions of vectors, heavy filtering and tight latency targets may justify a dedicated vector database."
+  ],
+  "deep": [
+    "### The real cost of brute-force search\n\nBrute-force search is also called exact k-nearest neighbor search. For each query vector `q`, you compute a score against every one of `N` stored vectors, each with `D` dimensions. The total work is `N × D` operations per query. With `N = 1,000,000` and `D = 768`, that is roughly 768 million multiply-adds, plus the overhead of reading the vectors from memory. Stored as 32-bit floats, those vectors alone take about 3 gigabytes, so the data may not even fit in CPU cache.\n\nFor small collections this is perfectly fine. At ten thousand vectors, brute force takes a few milliseconds and is easier to trust. At ten million vectors it becomes too slow for interactive search, and memory bandwidth becomes the bottleneck. GPUs help by processing many comparisons in parallel, but the cost still grows with `N`. ANN indexes reduce the number of comparisons by organizing vectors so that large regions of the space can be skipped. You usually measure the result with **recall@k**: of the `k` true nearest neighbors, what fraction appeared in the top `k` returned by the index? Many teams target high recall on a sample of real queries and tune the index until recall, latency and memory all fit the budget.",
+    "### The main index families\n\n**HNSW** (Hierarchical Navigable Small World) stores vectors as nodes in a layered graph. A query enters at a sparse top layer, moves greedily toward closer neighbors, then drops to denser layers for refinement. Search is fast and high quality, and HNSW supports adding new vectors without rebuilding the whole index. The main cost is memory: the graph links add overhead on top of the vectors, so a large collection may need many gigabytes of RAM. Key settings include the number of links per node and `ef_search`, which controls how many candidates are explored; increasing it raises recall and latency together.\n\n**IVF** (inverted file) first runs k-means to split vectors into many clusters. Each vector is stored in the list of its nearest cluster center. At query time, the system measures the query against the cluster centers and searches only the closest `nprobe` clusters. This is fast and memory friendly, but it needs a training step on a sample of vectors, and recall depends heavily on `nprobe`. **Product quantization** attacks memory directly. It splits a vector into subvectors and replaces each subvector with the ID of a representative from a small codebook. A 768-dimensional vector might shrink from 3,072 bytes to around 100 bytes, with some loss in accuracy. IVF and PQ are often combined as IVF-PQ for very large collections. Choosing between HNSW, IVF and PQ is the classic trade-off between recall, speed and memory: there is no single winner, only a fit for your data and hardware.",
+    "### Schema, metrics, filters and updates\n\nA practical collection stores at least an id, the embedding, metadata fields and the text you want to show to users or send to a language model. You should also store the embedding model name and version. Mixed scores from different models are meaningless, and storing the version lets you find and re-embed stale rows after an upgrade. Common similarity metrics are cosine similarity, Euclidean distance (also called L2 distance) and inner product. If vectors are normalized to length 1, cosine similarity and inner product give the same ranking, and L2 distance ranks vectors in the same order too.\n\nMetadata filters are where vector databases earn their keep. A query like 'find similar support tickets from this customer, created this year' needs both vector closeness and exact conditions. Filtering after an ANN search can return too few rows if the filter is strict, so good systems filter during or before the search, or use a dedicated index for filtered attributes. Here is how simple the idea looks in PostgreSQL with pgvector:\n\n```sql\nCREATE EXTENSION IF NOT EXISTS vector;\n\nCREATE TABLE documents (\n  id bigserial PRIMARY KEY,\n  source text NOT NULL,\n  body text NOT NULL,\n  embedding vector(3) NOT NULL\n);\n\n-- nearest 3 documents to a query vector, cosine distance\nSELECT id, source, 1 - (embedding <=> '[1,0,1]') AS cosine_similarity\nFROM documents\nORDER BY embedding <=> '[1,0,1]'\nLIMIT 3;\n```\n\nIn pgvector, the `<=>` operator computes cosine distance, which is `1 - cosine similarity`, so smaller is closer. Updates in any vector store should be **upserts** keyed by a stable document id, and they usually mean re-embedding the changed chunk as well as rewriting the text. Deletions should remove old vectors so stale versions do not compete with fresh ones.",
+    "### pgvector, FAISS and dedicated databases\n\nThe simplest serious option is PostgreSQL with pgvector. You keep transactions, backups, joins and SQL filters, and you can create an HNSW or IVF index on the vector column. For many teams with up to a few million vectors, this is enough and avoids running another system. Its limits show up at very large scale, under heavy write load or when you need distributed sharding and low-latency filtered search across hundreds of millions of vectors. Those are exactly the problems dedicated vector databases target.\n\nFAISS is a library from Meta for fast similarity search on CPU and GPU. It offers many index types and is excellent for experiments, offline search and embedding large collections, but it does not give you a server, users, backups or distributed consensus. Chroma is a lightweight local store popular for prototypes. Qdrant, Weaviate and Milvus are open source vector databases with their own storage engines, filtering languages and scaling features; Pinecone is a hosted service that removes operational work at a price. None of these is automatically 'best'. Match the tool to your scale, your existing stack, your budget and how much operations work your team can carry.",
+    "### Scaling and operations\n\nWhen one machine is no longer enough, vector search scales in two main directions. **Sharding** splits the vectors across several nodes, often by document or tenant. Each query is sent to every shard, each shard returns its local top k, and a coordinator merges the lists into a global top k. **Replication** keeps copies of each shard on more than one node so more queries can be served in parallel and the system survives a node failure. Replication does not make one query faster by itself; it increases throughput and reliability.\n\nOperations matter as much as algorithms. Monitor latency, error rates, index build time and recall on a fixed set of test queries. Watch memory: HNSW graphs and raw float vectors can be large, while quantized indexes save memory at some accuracy cost. Plan for re-embedding when you change models, because it is a full rewrite of the vector column and may need a temporary second index. Keep backups, isolate tenants with metadata or separate collections, and never trust metadata filters alone for security if the database itself can be queried directly. A vector database is a normal part of your production system, so it deserves the same testing, monitoring and access control as the rest of your stack."
+  ],
+  "workedExample": {
+    "title": "Brute-force top-k cosine search in Python",
+    "scenario": "You are building a small internal search demo and only have four documents, so a full vector database would be overkill. Each document has an id, a toy 3-dimensional embedding and a short text. You write a brute-force top-k function that scores every document with cosine similarity, sorts the results and returns the best two matches.",
+    "steps": [
+      "Define a cosine similarity function that divides the dot product by the product of the two vector lengths.",
+      "Score every document against the query vector and keep the score together with the id and text.",
+      "Sort the scored list from highest to lowest and take the first k entries.",
+      "Print the top two results and check that the account password documents beat the banana bread recipe.",
+      "Remember that this exact loop is what an ANN index replaces when the collection grows to millions of vectors."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return dot / (na * nb)\n\ndocs = [\n    ('doc-1', [0.9, 0.1, 0.8], 'Reset your password from settings'),\n    ('doc-2', [0.0, 1.0, 0.0], 'Banana bread recipe'),\n    ('doc-3', [0.7, 0.2, 0.9], 'Account password recovery steps'),\n    ('doc-4', [-0.5, 0.8, -0.2], 'Weather forecast for tomorrow'),\n]\nquery = [1.0, 0.0, 1.0]\n\ndef top_k(query, docs, k=2):\n    scored = [(cosine(query, vec), doc_id, text) for doc_id, vec, text in docs]\n    scored.sort(reverse=True)\n    return scored[:k]\n\nfor score, doc_id, text in top_k(query, docs, k=2):\n    print(round(score, 3), doc_id, text)"
+    },
+    "result": "The output is `0.995 doc-1 Reset your password from settings` followed by `0.977 doc-3 Account password recovery steps`. The other two documents score `0.0` for the banana bread recipe and about `-0.513` for the weather forecast, so they are far down the ranking. The function compared the query against all four documents, which is cheap at this size. With one million documents the same loop would perform roughly one million cosine calculations per query, which is why production systems move to an ANN index inside pgvector, FAISS or a dedicated vector database. A useful habit is to keep this small brute-force function as a reference and compare an index's top results against it to measure recall."
+  },
+  "exercise": {
+    "prompt": "A knowledge base stores records as tuples of id, vector, category and text. Implement `search(query_vec, docs, category=None, k=2)` so it first keeps only documents in the requested category when a category is given, then scores the remaining documents by cosine similarity, and finally returns the top k as `(score, doc_id)` pairs sorted from highest to lowest. Run the function with `category='public'` and explain why metadata filtering should happen before results are returned.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\ndocs = [\n    ('kb-1', [0.9, 0.1, 0.8], 'public', 'Reset your password from Settings'),\n    ('kb-2', [0.8, 0.2, 0.9], 'public', 'Recover a locked account'),\n    ('kb-3', [0.95, 0.0, 0.95], 'hr-only', 'Internal admin password reset procedure'),\n]\nquery_vec = [1.0, 0.0, 1.0]\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return dot / (na * nb)\n\ndef search(query_vec, docs, category=None, k=2):\n    # TODO: filter by category, score, sort and return top k\n    ...\n\nprint(search(query_vec, docs, category='public', k=2))"
+    },
+    "hints": [
+      "Build a filtered list of docs first: keep a doc only when category is None or doc category matches the requested category.",
+      "Each score tuple should hold the cosine score and the document id, for example (cosine(query_vec, vec), doc_id).",
+      "Sort with reverse=True so the highest score comes first, then return only the first k tuples."
+    ],
+    "solution": "The function filters the records by category first, so the `hr-only` document is never scored or returned. That gives `[(0.995, 'kb-1'), (0.985, 'kb-2')]`. The hr-only document would score about `0.999`, higher than both public documents, so returning results before filtering would leak restricted content and also waste slots on records the user cannot see. Filtering before scoring is both a security control and a relevance improvement.\n\n```python\nimport math\n\ndocs = [\n    ('kb-1', [0.9, 0.1, 0.8], 'public', 'Reset your password from Settings'),\n    ('kb-2', [0.8, 0.2, 0.9], 'public', 'Recover a locked account'),\n    ('kb-3', [0.95, 0.0, 0.95], 'hr-only', 'Internal admin password reset procedure'),\n]\nquery_vec = [1.0, 0.0, 1.0]\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return dot / (na * nb)\n\ndef search(query_vec, docs, category=None, k=2):\n    allowed = [d for d in docs if category is None or d[2] == category]\n    scored = [(cosine(query_vec, d[1]), d[0]) for d in allowed]\n    scored.sort(reverse=True)\n    return scored[:k]\n\nprint(search(query_vec, docs, category='public', k=2))\n```"
+  },
+  "mistakes": [
+    "Adding a dedicated vector database to a project with a few thousand vectors when a simple list scan or PostgreSQL with pgvector would be easier to run and debug.",
+    "Treating ANN results as exact. Indexes trade recall for speed, so you should measure recall against a brute-force check on real queries.",
+    "Storing vectors without the embedding model name and version, which makes stale vectors hard to detect after a model upgrade.",
+    "Applying strict metadata filters only after the ANN search, which can leave too few results or silently return records the user is not allowed to see.",
+    "Forgetting that pgvector's cosine distance operator returns distance, not similarity, so lower values mean closer matches.",
+    "Sharding before measuring a single-node bottleneck. Most early performance problems come from missing indexes, oversized vectors or unfiltered queries.",
+    "Tuning HNSW only for speed and ignoring memory growth, since graph links can push an index well beyond the size of the raw vectors."
+  ],
+  "diagram": "flowchart TD\n  A[Query vector] --> B{Collection size?}\n  B -->|Small| C[Brute-force score every vector]\n  B -->|Large| D[Use ANN index]\n  D --> E[HNSW graph search]\n  D --> F[IVF cluster probe]\n  D --> G[Product quantization codes]\n  C --> H[Top k results]\n  E --> H\n  F --> H\n  G --> H\n  H --> I[Apply metadata filter and return text]",
+  "diagramCaption": "Choosing between exact brute-force search and approximate indexes, then returning the top k records with their metadata.",
+  "visualSteps": [
+    {
+      "title": "Why brute force gets slow",
+      "description": "Exact search compares the query with every stored vector. The work grows with the number of vectors and dimensions, so large collections need a smarter structure.",
+      "diagram": "flowchart LR\n  A[Query vector] --> B[Compare with vector 1]\n  A --> C[Compare with vector 2]\n  A --> D[Compare with vector N]\n  B --> E[Sort all scores]\n  C --> E\n  D --> E\n  E --> F[Return top k]"
+    },
+    {
+      "title": "Three ways to index vectors",
+      "description": "HNSW navigates a layered graph, IVF checks only the nearest clusters, and product quantization stores short compressed codes. Each saves time or memory at some cost in recall.",
+      "diagram": "flowchart TD\n  A[Vector index] --> B[HNSW layered graph]\n  A --> C[IVF cluster lists]\n  A --> D[Product quantization codes]\n  B --> E[Fast search, higher memory]\n  C --> F[Train clusters, tune probes]\n  D --> G[Small memory, approximate scores]"
+    },
+    {
+      "title": "Filtering and returning results",
+      "description": "Production queries combine vector similarity with metadata conditions such as tenant, date or access level. The database returns ids and text so the application can build a prompt or user interface.",
+      "diagram": "flowchart LR\n  A[Query vector and filters] --> B[Vector index search]\n  B --> C[Candidate ids and scores]\n  C --> D[Metadata and permission check]\n  D --> E[Top k records with text and metadata]\n  E --> F[Application or RAG prompt]"
+    }
+  ],
+  "glossary": [
+    { "term": "Vector database", "definition": "A database that stores embedding vectors and is built to find the vectors closest to a query quickly." },
+    { "term": "Approximate nearest neighbor", "definition": "A search method that finds vectors likely to be among the closest without checking every vector, trading a little accuracy for speed." },
+    { "term": "Brute-force search", "definition": "Exact search that compares the query against every stored vector. Simple and accurate, but slow for large collections." },
+    { "term": "Index", "definition": "A data structure built over vectors so that search can skip most of them instead of scanning everything." },
+    { "term": "HNSW", "definition": "Hierarchical Navigable Small World, a graph-based index with layers of links that supports fast, high-recall vector search." },
+    { "term": "IVF index", "definition": "Inverted file index. It groups vectors into clusters and searches only the clusters closest to the query." },
+    { "term": "Product quantization", "definition": "A compression method that turns each vector into short codes, sharply reducing memory use at the cost of some accuracy." },
+    { "term": "Recall", "definition": "In vector search, the fraction of the true nearest neighbors that appear in the returned results." },
+    { "term": "Similarity metric", "definition": "The formula used to score how close two vectors are, such as cosine similarity, inner product or Euclidean distance." },
+    { "term": "Metadata", "definition": "Extra fields stored with a vector, such as source, date, category, tenant or access level, used for filtering and display." },
+    { "term": "Upsert", "definition": "An operation that inserts a record if it does not exist or updates it if it does, keyed by a stable id." },
+    { "term": "pgvector", "definition": "An open source extension for PostgreSQL that adds vector columns, similarity operators and vector indexes." },
+    { "term": "Sharding", "definition": "Splitting a collection across several machines so each holds part of the vectors and queries are merged from all parts." },
+    { "term": "Replication", "definition": "Keeping copies of the same data on multiple machines to handle more queries and survive failures." }
+  ],
+  "resources": [
+    { "title": "pgvector on GitHub", "url": "https://github.com/pgvector/pgvector", "type": "tool", "note": "Official repository and README for the PostgreSQL vector extension, with index types, operators and examples." },
+    { "title": "FAISS Documentation", "url": "https://faiss.ai/", "type": "docs", "note": "Official guide to the FAISS library, explaining index families, quantization and GPU search for similarity search." },
+    { "title": "Efficient and Robust Approximate Nearest Neighbor Search Using HNSW Graphs", "url": "https://arxiv.org/abs/1603.09320", "type": "paper", "note": "The original HNSW paper, useful for understanding the layered graph index that many vector databases use." },
+    { "title": "Pinecone Documentation", "url": "https://docs.pinecone.io/", "type": "docs", "note": "Clear docs for a managed vector database, covering indexes, namespaces, metadata filters and queries." },
+    { "title": "Qdrant Documentation", "url": "https://qdrant.tech/documentation/", "type": "docs", "note": "Documentation for an open source vector database, with practical sections on filtering, indexing and deployment." },
+    { "title": "Chroma Documentation", "url": "https://docs.trychroma.com/", "type": "docs", "note": "A friendly starting point for a lightweight local vector store often used in prototypes and small RAG apps." }
+  ],
+  "prerequisites": ["embeddings"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Why does comparing a query vector against millions of stored vectors one by one become slow?",
+      "choices": ["Because vectors must be downloaded from the internet each time", "Because cosine similarity only works for small numbers", "Because each comparison touches many dimensions and the work grows with the number of vectors", "Because databases cannot store more than one vector per table"],
+      "answer": 2,
+      "explanation": "Brute-force search does N times D operations per query for N vectors of D dimensions. Both the number of vectors and the dimension count drive the cost."
+    },
+    {
+      "id": "q2",
+      "question": "What does approximate nearest neighbor search give up in exchange for speed?",
+      "choices": ["A small chance of missing the exact nearest vector", "The ability to store metadata", "The need for an index", "The cosine similarity metric"],
+      "answer": 0,
+      "explanation": "ANN search skips most of the collection, so it usually returns near neighbors but can occasionally miss the exact closest one. Recall measures how often it finds the true neighbors."
+    },
+    {
+      "id": "q3",
+      "question": "Which index is built as a layered graph that is navigated from sparse top layers to dense bottom layers?",
+      "choices": ["IVF index", "Product quantization", "Brute-force list", "HNSW"],
+      "answer": 3,
+      "explanation": "HNSW stands for Hierarchical Navigable Small World. It links vectors in multiple layers, letting a query jump quickly across the space and then refine locally."
+    },
+    {
+      "id": "q4",
+      "question": "What does product quantization do?",
+      "choices": ["Stores full vectors uncompressed in memory", "Compresses vectors into short codes to save memory", "Filters rows by metadata before search", "Replicates data across several servers"],
+      "answer": 1,
+      "explanation": "Product quantization replaces parts of each vector with small codebook ids, shrinking vectors from thousands of bytes to a small code at some cost in accuracy."
+    },
+    {
+      "id": "q5",
+      "question": "What does recall mean in an ANN search system?",
+      "choices": ["The percentage of queries that return quickly", "The fraction of memory used by the index", "The fraction of true nearest neighbors that appear in the returned results", "The number of database replicas"],
+      "answer": 2,
+      "explanation": "Recall compares the approximate top k against the true top k. High recall means the index returns almost all of the nearest neighbors that exact search would return."
+    },
+    {
+      "id": "q6",
+      "question": "Which situation is the best reason to use a dedicated vector database instead of plain PostgreSQL?",
+      "choices": ["You need billions of vectors, low latency and horizontal scaling with managed operations", "You need exact SQL joins across ten tables", "You have 200 vectors and want a simple script", "You need to enforce foreign key constraints"],
+      "answer": 0,
+      "explanation": "Dedicated vector databases focus on distributed, low-latency search at very large scale. Joins, foreign keys and small collections are strengths of PostgreSQL itself."
+    },
+    {
+      "id": "q7",
+      "question": "What is pgvector?",
+      "choices": ["A managed cloud service that only stores vectors", "A Python library for computing embeddings", "A search index used only inside FAISS", "A PostgreSQL extension that adds a vector column type and vector indexes"],
+      "answer": 3,
+      "explanation": "pgvector is an extension for PostgreSQL. It adds vector columns, distance operators such as cosine distance, and index types such as HNSW and IVF."
+    },
+    {
+      "id": "q8",
+      "question": "Which set of fields belongs in a typical vector database record?",
+      "choices": ["Only the vector and nothing else", "An id, the vector, metadata and usually the original text", "A table name and a password", "A model name and a learning rate only"],
+      "answer": 1,
+      "explanation": "Records need an id for updates and citations, the vector for search, metadata for filtering and display, and usually the source text for building prompts or showing results."
+    },
+    {
+      "id": "q9",
+      "question": "When should you store the embedding model name and version alongside vectors?",
+      "choices": ["Always, so you know when stored vectors are stale and must be re-embedded", "Only if you use cosine similarity", "Never, because all embedding models produce compatible vectors", "Only when using SQL databases"],
+      "answer": 0,
+      "explanation": "Vectors from different model versions live in different spaces. Storing the model and version makes it possible to detect and re-embed stale vectors after an upgrade."
+    },
+    {
+      "id": "q10",
+      "question": "What is a metadata filter used for?",
+      "choices": ["Compressing vectors before storage", "Training the embedding model", "Restricting the search to records that match conditions such as category, tenant or date", "Sorting vectors by their length"],
+      "answer": 2,
+      "explanation": "Metadata filters add exact conditions to a similarity search. They keep results relevant, enforce tenant or permission boundaries and reduce the number of candidates."
+    },
+    {
+      "id": "q11",
+      "question": "Which statement is true when all stored vectors are normalized to length 1?",
+      "choices": ["Euclidean distance stops working entirely", "Cosine similarity equals the dot product and ranks vectors the same way", "Hamming distance becomes the only usable metric", "No similarity metric can be computed anymore"],
+      "answer": 1,
+      "explanation": "With unit-length vectors, the denominator in cosine similarity is 1, so cosine equals the dot product. Inner product and Euclidean distance also give the same ranking."
+    },
+    {
+      "id": "q12",
+      "question": "Your app has 5,000 embeddings and already uses PostgreSQL. What is a sensible first step?",
+      "choices": ["Build a custom distributed cluster with sharding", "Move everything to a paid vector cloud before testing", "Retrain your embedding model from scratch", "Use the pgvector extension and start with brute-force or a simple index"],
+      "answer": 3,
+      "explanation": "At 5,000 vectors, pgvector inside your existing database is simple to operate and fast enough. Measure first, then move to a dedicated system only if scale demands it."
+    }
+  ]
+}

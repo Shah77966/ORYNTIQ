@@ -1,0 +1,197 @@
+{
+  "slug": "traditional-ai",
+  "title": "Traditional AI: Search, Rules and Logic",
+  "area": "classic-ai",
+  "level": "beginner",
+  "minutes": 45,
+  "summary": "Learn how AI worked before machine learning: representing problems as states and actions, finding solutions with search and heuristics, and encoding knowledge in rules, logic and planning.",
+  "whyItMatters": [
+    "Machine learning gets most of the attention today, but the first decades of AI were built on a different idea. Programmers wrote knowledge and rules by hand, and programs searched through possible steps to find an answer. This approach is still everywhere: route planners, puzzle solvers, game opponents, scheduling tools and compilers all use ideas from classic AI. Learning it shows you what a computer can do with clear rules and careful reasoning, even without a single training example.",
+    "Classic AI also gives you the vocabulary that modern systems still use. When a reinforcement learning agent explores states, when a planning assistant breaks a goal into actions, or when a chat system calls a tool in a loop, you are seeing the grandchildren of search and planning. The idea of a heuristic, a smart guess that speeds up a search, appears in optimization, robotics and planning tools.",
+    "Finally, studying the strengths and limits of traditional AI explains why machine learning became necessary. Rule-based programs are transparent and exact in narrow worlds, but they break when the world is messy, uncertain or full of exceptions. Seeing exactly where symbols and search stop working makes it clear why we later teach machines from examples instead of hand-coding every rule."
+  ],
+  "simple": [
+    "**Traditional AI**, sometimes called symbolic AI or good old-fashioned AI, is the style of AI that does not learn from data. A human writes down facts and rules, and the program reasons with them. For example, a program can know that a train leaves at 9:00 and that the station is 20 minutes away, then work out when to leave. The intelligence comes from how the program searches and combines knowledge, not from training on examples. This was the main approach in AI from the 1950s to the 1990s.",
+    "To solve many problems, we first describe a **state space**. A **state** is a snapshot of the world at one moment, like the position of every piece on a chess board or your current city on a map. An **action** moves from one state to another, such as moving a knight or driving to the next town. The starting point is the start state, and a goal test checks whether a state is a solution. **Search** is the process of exploring actions from the start state until we reach a goal.",
+    "**Breadth-first search**, or BFS, explores states in rings around the start. It uses a queue, which is a waiting line: new states join the back and the oldest state leaves from the front. First it visits every state one step away, then every state two steps away, and so on. Because it checks shorter paths first, BFS finds a path with the fewest steps when every step costs the same. Its weakness is memory: keeping every state on a wide level can use a lot of space.",
+    "**Depth-first search**, or DFS, follows one path as far as it can before backing up. It uses a stack, which works like a pile of plates: the newest item is handled first. DFS needs much less memory than BFS because it only stores the current path and the choices at each level. However, it may wander down a very long branch and return a long path even when a short one exists. Both BFS and DFS are simple and guaranteed to find a solution if one exists in a finite graph.",
+    "**A star search** adds a **heuristic**, which is an estimate of how much work is left to reach the goal. For each node it computes `f = g + h`. The value `g` is the real cost spent so far, and `h` is the guessed cost from that node to the goal. A* always expands the node with the smallest `f`, so it explores promising routes first. If the heuristic never overestimates the true remaining cost, it is called **admissible**, and A* is guaranteed to find a cheapest path. With a good heuristic, A* explores far fewer states than plain search.",
+    "**Rule-based systems** store knowledge as if-then rules, such as: if the temperature is above 38 and the patient has a rash, then suspect infection. An **inference engine** combines these rules with facts to reach conclusions. ** Expert systems** try to capture the knowledge of a human specialist. Later in this lesson you meet logic, planning and games, all of which use search or rules in a richer way."
+  ],
+  "deep": [
+    "### From a real problem to a search problem\n\nSolving a search problem starts by choosing what a state contains. A good state keeps only the information that matters for future actions. On a road map, the state is the current city; we do not need to record the weather or the radio station. In the eight puzzle, the state is the arrangement of the eight tiles and the blank. Choosing too much detail makes the state space huge, while choosing too little detail may lose information needed to know whether an action is legal.\n\nFrom the start state, each action leads to a next state. Drawing states as nodes and actions as arrows produces a graph. Search algorithms explore this graph step by step. A path is a sequence of actions, and its cost is the sum of the action costs; in an unweighted problem every action costs 1, so the cost is just the number of steps. A goal test answers yes or no for a state, and a solution is a path from the start to a state that passes the test.",
+    "### BFS, DFS and what they guarantee\n\nSearch algorithms differ mainly in the order in which they take states from their waiting list, called the frontier. BFS puts new states at the back of a queue. It is complete: if a solution exists, BFS finds it. It is also optimal for unweighted problems because all paths of length k are explored before any path of length k+1. The price is memory. If each state has b next states and the goal is at depth d, BFS may store about b^d states, which explodes quickly. DFS puts new states on top of a stack and dives deep. Its memory use is only about b times d, which is tiny in comparison, but it can get trapped on a huge branch and is not optimal.\n\nTo avoid cycles, both algorithms keep a set of visited states; without it, a loop in the graph can make search run forever. **Iterative deepening** combines the best parts: it runs DFS with a limit of 1 step, then 2 steps, then 3, and so on. Like BFS it finds the shortest path, and like DFS it uses little memory. When actions have different costs, plain BFS no longer guarantees the cheapest path. Then we use **Dijkstra's algorithm**, which always expands the state with the smallest cost so far. A* is Dijkstra's algorithm plus a heuristic.",
+    "### A star, heuristics and admissibility\n\nA* orders the frontier by `f(n) = g(n) + h(n)`. The first part, `g(n)`, is the cost of the best path found so far from the start to node n. The second part, `h(n)`, is the heuristic guess of the cheapest cost from n to a goal. If `h` is always 0, A* behaves like Dijkstra's algorithm and explores in all directions. If `h` is the true remaining cost, A* walks straight to the goal along an optimal path. Real heuristics sit between these extremes.\n\nA heuristic is **admissible** when it never overestimates the true remaining cost. The straight-line distance on a map is a classic example when roads are at least as long as straight lines, because no route between two cities can be shorter than the straight line. With an admissible heuristic, A* is guaranteed to return a cheapest solution.\n\nA poor heuristic can be worse than none: if it overestimates, A* may rush toward a goal that looked close in the estimate and miss a cheaper path. Heuristics are a trade between accuracy and computation. A very accurate heuristic may be expensive to calculate at every node. Designing a cheap heuristic that captures the important structure of the problem is one of the main skills in classic AI.",
+    "### Rules, expert systems and logic\n\nRule-based systems separate knowledge from the reasoning code. The knowledge base holds rules like 'if the light is red then stop', and the inference engine decides which rule to apply next. In **forward chaining**, the system starts with known facts and applies rules to derive new facts until the goal is reached. In **backward chaining**, it starts with a question, such as 'should the machine stop?', and looks for rules that could prove it, then checks whether their conditions hold. Backward chaining is common in diagnosis and in logic programming languages such as Prolog.\n\nExpert systems store rules written by human specialists. A famous early example, MYCIN, helped choose antibiotics for infections. Such systems can explain every step, which doctors and lawyers value. But building them is slow: experts find it hard to state all their knowledge as clean rules, and the rules interact in unexpected ways. A small change can break another conclusion. This difficulty is called the knowledge acquisition bottleneck.\n\nLogic makes the reasoning formal. **Propositional logic** uses statements that are either true or false, joined by words like and, or and not. **First-order logic** adds objects, properties and relations, such as 'every city has a station' or 'north of'. Inference rules let a program derive new truths from old ones. Logic gives exact answers when the facts are complete and correct, but real knowledge is often incomplete, vague or contradictory. Classic AI handles this with rules for uncertainty, while machine learning instead estimates answers from data.",
+    "### Planning, games and the limits of classic AI\n\n**Planning** asks for a sequence of actions that turns the current state into a goal state. A planning action is described by preconditions, which must be true before it can run, and effects, which change the world after it runs. For example, 'take the train' needs you to be at the station, have a ticket and have enough time; afterwards you are at the destination. Early planners like STRIPS searched over sets of facts, and modern planners still use this idea for logistics and scheduling. **Constraint satisfaction** is a related approach that finds values for variables, such as assigning exam times or coloring a map, without breaking rules.\n\nGames are search problems with an opponent. A game tree lists moves and replies. The **minimax** strategy assumes the other player tries to minimize your score while you try to maximize it. Because full game trees are enormous, programs use depth limits and heuristics to guess who is ahead; **alpha-beta pruning** skips branches that cannot change the decision. Deep Blue beat Garry Kasparov at chess using search plus hand-crafted evaluation, and later systems such as AlphaGo combined search with learned networks.\n\nThe limits of classic AI are clear. Hand-written rules are brittle: one missing exception can make the system fail, and commonsense knowledge is huge. Search suffers from **combinatorial explosion**, where the number of possibilities grows faster than any computer can explore. Perception, such as recognizing a cat in a photo, is almost impossible to write as explicit rules. These limits pushed AI toward machine learning, where knowledge is learned from examples. Yet classic ideas remain useful: a modern agent still plans, searches and checks goals, often calling learned models as helpers."
+  ],
+  "workedExample": {
+    "title": "Find the shortest route with breadth-first search",
+    "scenario": "A small map has seven towns named A to G. Roads connect A to B and C; B to D and E; C to F; and D, E and F each connect to the goal town G. Every road takes the same time. You want the route with the fewest roads from A to G. You will use breadth-first search, which explores towns in order of how many roads they are from the start.",
+    "steps": [
+      "Store the roads as a dictionary where each town lists its neighbors. This is the graph the search will explore.",
+      "Create a queue holding the start path `['A']` and a visited set containing A. The visited set prevents loops.",
+      "Repeatedly take the oldest path from the front of the queue. If its last town is G, return that path as the answer.",
+      "Otherwise, for every neighbor not yet visited, mark it visited and add the extended path to the back of the queue.",
+      "Run the function and compare the returned path length with the other routes to confirm it uses the fewest roads."
+    ],
+    "code": {
+      "language": "python",
+      "content": "from collections import deque\n\ngraph = {\n    'A': ['B', 'C'],\n    'B': ['D', 'E'],\n    'C': ['F'],\n    'D': ['G'],\n    'E': ['G'],\n    'F': ['G'],\n    'G': [],\n}\n\ndef bfs_path(graph, start, goal):\n    queue = deque([[start]])\n    visited = {start}\n    while queue:\n        path = queue.popleft()\n        node = path[-1]\n        if node == goal:\n            return path\n        for neighbor in graph[node]:\n            if neighbor not in visited:\n                visited.add(neighbor)\n                queue.append(path + [neighbor])\n    return None\n\npath = bfs_path(graph, 'A', 'G')\nprint(path)            # ['A', 'B', 'D', 'G']\nprint(len(path) - 1)   # 3 roads"
+    },
+    "result": "The search checks A, then B and C, then D, E and F, and then G. It returns `['A', 'B', 'D', 'G']`, which uses 3 roads. The route A-C-F-G also uses 3 roads, so both are shortest; BFS returns whichever shortest path its neighbor order reaches first. The printed path length minus one is 3. Notice that BFS did not need to know anything about the map beyond the list of neighbors. If roads had different travel times, the same map would need Dijkstra's algorithm or A* with a heuristic instead."
+  },
+  "exercise": {
+    "prompt": "Part 1: Complete the breadth-first search function below so it returns a shortest path from start to goal in the unweighted graph. Test it on the graph from the worked example and print the path from A to G.\n\nPart 2: Suppose a map has real road times and uses the heuristic values h(A)=4, h(B)=3, h(C)=3, h(D)=1, h(E)=2, h(F)=2, h(G)=0. The true cheapest remaining costs are A=3, B=2, C=2, D=1, E=1, F=1, G=0. Is the heuristic admissible? Then compute the A* score f for node B when the cost so far is g=1, and for node D when g=2.",
+    "starterCode": {
+      "language": "python",
+      "content": "from collections import deque\n\ngraph = {\n    'A': ['B', 'C'],\n    'B': ['D', 'E'],\n    'C': ['F'],\n    'D': ['G'],\n    'E': ['G'],\n    'F': ['G'],\n    'G': [],\n}\n\ndef bfs_path(graph, start, goal):\n    queue = deque([[start]])\n    visited = {start}\n    while queue:\n        # TODO: pop the oldest path and check whether it reaches the goal\n        # TODO: add unvisited neighbors to the queue\n        ...\n    return None\n\nprint(bfs_path(graph, 'A', 'G'))\n\nh = {'A': 4, 'B': 3, 'C': 3, 'D': 1, 'E': 2, 'F': 2, 'G': 0}\n# TODO: decide whether h is admissible and compute f for B and D"
+    },
+    "hints": [
+      "Use `queue.popleft()` to take the oldest path. The end of a path is `path[-1]`.",
+      "When a neighbor is not in `visited`, add it to `visited` and append `path + [neighbor]` to the queue. Return the path as soon as its last node is the goal.",
+      "A heuristic is admissible when its guess is less than or equal to the true remaining cost for every node. Compare each h value with the true costs given in the prompt.",
+      "The A* score is `f = g + h`. For B, add g=1 and h(B)=3. For D, add g=2 and h(D)=1."
+    ],
+    "solution": "Part 1: BFS returns `['A', 'B', 'D', 'G']`, a path of 3 roads. It checks neighbors in list order, so B and C enter the queue before D, E and F, and G is found when D is expanded. Because every road costs the same and BFS explores by number of steps, the returned path has the fewest possible roads.\n\nPart 2: Compare h with the true remaining costs. For A, 4 is greater than 3, and for B, 3 is greater than 2. Because h overestimates at least once, the heuristic is not admissible, and A* with it is not guaranteed to find the cheapest route. The A* scores are f(B) = 1 + 3 = 4 and f(D) = 2 + 1 = 3. An admissible heuristic would need h(A) to be at most 3 and h(B) to be at most 2.\n\nExample BFS solution code:\n\n```python\ndef bfs_path(graph, start, goal):\n    queue = deque([[start]])\n    visited = {start}\n    while queue:\n        path = queue.popleft()\n        node = path[-1]\n        if node == goal:\n            return path\n        for neighbor in graph[node]:\n            if neighbor not in visited:\n                visited.add(neighbor)\n                queue.append(path + [neighbor])\n    return None\n```"
+  },
+  "mistakes": [
+    "Thinking BFS always finds the cheapest route. It only guarantees the fewest steps when every action has the same cost; weighted problems need Dijkstra or A*.",
+    "Forgetting the visited set in a graph search. Without it, cycles can keep the search running forever or blow up memory.",
+    "Using a heuristic that overestimates the true remaining cost. That breaks optimality, so A* may return a more expensive path.",
+    "Believing a classic expert system learns from data like machine learning. Its knowledge is written by people, which makes it transparent but slow to build and brittle.",
+    "Trying to hand-code rules for messy perception tasks such as recognizing faces or speech. These tasks are why machine learning became popular.",
+    "Ignoring combinatorial explosion. A search that seems small can have billions of paths, so state design and good heuristics matter.",
+    "Assuming traditional AI is obsolete. Route planning, scheduling, games, compilers and modern agent loops still rely on search and planning ideas."
+  ],
+  "diagram": "flowchart TD\n  A[Real problem] --> B[Define states and actions]\n  B --> C[Choose a search or reasoning method]\n  C --> D[Explore options using rules or costs]\n  D --> E[Check for a goal or conclusion]\n  E -->|not yet| D\n  E -->|found| F[Return the path or answer]",
+  "diagramCaption": "The classic AI loop: describe the possible states, explore them with search or rules, and stop when a goal or conclusion is reached.",
+  "visualSteps": [
+    {
+      "title": "Turning a problem into states and actions",
+      "description": "A state records what matters right now. Actions connect states, and a goal test marks which states count as solutions.",
+      "diagram": "flowchart LR\n  S[Start state] -->|action 1| A[Next state]\n  A -->|action 2| B[Another state]\n  B -->|action 3| G[Goal state]\n  S -->|other action| C[Dead end]"
+    },
+    {
+      "title": "Breadth-first search visits by distance",
+      "description": "BFS checks all states one step away before moving to two steps away. A queue keeps the order fair, so the first path found uses the fewest steps.",
+      "diagram": "flowchart TD\n  A[Start] --> B[Level 1 state]\n  A --> C[Level 1 state]\n  B --> D[Level 2 state]\n  B --> E[Level 2 state]\n  C --> F[Level 2 state]\n  D --> G[Goal]"
+    },
+    {
+      "title": "A star uses cost plus a guess",
+      "description": "A star ranks each state by the real cost so far plus the estimated cost to the goal. A good heuristic guides the search without missing a cheaper path.",
+      "diagram": "flowchart LR\n  A[State] --> B[Cost so far g]\n  A --> C[Heuristic guess h]\n  B --> D[Score f = g + h]\n  C --> D\n  D --> E[Explore lowest score first]"
+    }
+  ],
+  "glossary": [
+    { "term": "State", "definition": "A snapshot of the world at one moment that contains the information needed to choose the next action." },
+    { "term": "State space", "definition": "The full collection of states that a problem can be in, connected by actions." },
+    { "term": "Action", "definition": "A move or step that changes one state into another, such as driving to a neighboring town." },
+    { "term": "Goal test", "definition": "A check that answers whether a given state is a solution to the problem." },
+    { "term": "Search", "definition": "The process of exploring actions and states from a start state until a goal state is found." },
+    { "term": "Breadth-first search", "definition": "A search that explores all states one step from the start, then all states two steps away, and so on." },
+    { "term": "Depth-first search", "definition": "A search that follows one path as far as possible before returning to try another branch." },
+    { "term": "Heuristic", "definition": "A quick estimate of how much cost or work remains from a state to a goal." },
+    { "term": "A-star search", "definition": "A search that ranks states by the cost spent so far plus a heuristic estimate of the remaining cost." },
+    { "term": "Admissible heuristic", "definition": "A heuristic that never guesses more than the true remaining cost, which keeps A-star optimal." },
+    { "term": "Rule-based system", "definition": "A program that stores knowledge as if-then rules and applies those rules to facts." },
+    { "term": "Expert system", "definition": "A rule-based program built to capture the knowledge of a human specialist in a narrow domain." },
+    { "term": "Inference engine", "definition": "The part of a rule or logic system that decides which rules or facts to combine to reach conclusions." },
+    { "term": "Planning", "definition": "Finding a sequence of actions with preconditions and effects that changes the current state into a goal state." }
+  ],
+  "resources": [
+    { "title": "Artificial Intelligence: A Modern Approach", "url": "https://aima.cs.berkeley.edu/", "type": "book", "note": "The standard textbook site with chapters and materials on search, logic, planning and games." },
+    { "title": "AIMA Python implementations", "url": "https://github.com/aimacode/aima-python", "type": "tool", "note": "Readable Python code for search, logic and planning algorithms from the textbook." },
+    { "title": "MIT OpenCourseWare 6.034 Artificial Intelligence", "url": "https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/", "type": "course", "note": "Full university lectures and assignments on search, rules, logic and learning." },
+    { "title": "Harvard CS50 Introduction to AI with Python", "url": "https://cs50.harvard.edu/ai/", "type": "course", "note": "A practical course covering search, knowledge, uncertainty and optimization with projects." },
+    { "title": "Introduction to A Star Pathfinding", "url": "https://www.redblobgames.com/pathfinding/a-star/introduction.html", "type": "tutorial", "note": "An interactive visual explanation of BFS, Dijkstra and A-star with clear examples." },
+    { "title": "SWI-Prolog Documentation", "url": "https://www.swi-prolog.org/", "type": "docs", "note": "Official documentation for Prolog, a language built for rules and logic programming." }
+  ],
+  "prerequisites": ["math-basics"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is a state in a search problem?",
+      "choices": ["The list of rules stored in an expert system", "A snapshot of the world at one moment", "The final answer returned by the program", "A number that estimates distance to the goal"],
+      "answer": 1,
+      "explanation": "A state captures what matters about the world at one moment. Actions move from one state to the next, and a goal test checks whether a state is a solution."
+    },
+    {
+      "id": "q2",
+      "question": "Which data structure does breadth-first search use for its frontier?",
+      "choices": ["A priority queue ordered by a heuristic", "A list of visited goals", "A queue that removes the oldest item first", "A stack that removes the newest item first"],
+      "answer": 2,
+      "explanation": "BFS keeps a queue, a waiting line where new states join the back and the oldest state leaves from the front. That is why it explores level by level."
+    },
+    {
+      "id": "q3",
+      "question": "Which statement about depth-first search is true?",
+      "choices": ["It always finds the shortest path", "It needs an admissible heuristic", "It explores states level by level", "It follows one path deeply and can use less memory than BFS"],
+      "answer": 3,
+      "explanation": "DFS follows one branch as far as it can before backing up. It stores only the current path and pending choices, so its memory use is usually much lower than BFS, but it is not optimal."
+    },
+    {
+      "id": "q4",
+      "question": "In A-star search, what does g represent?",
+      "choices": ["The cost already spent to reach the current node", "The estimated cost from the node to the goal", "The number of rules in the system", "The total number of states in the graph"],
+      "answer": 0,
+      "explanation": "A-star ranks a node by f = g + h. The g part is the real cost of the path from the start to the current node, while h estimates the cost still to go."
+    },
+    {
+      "id": "q5",
+      "question": "An admissible heuristic must satisfy which condition?",
+      "choices": ["It is always equal to zero", "It is always larger than the true remaining cost", "It never guesses more than the true remaining cost", "It changes randomly at each step"],
+      "answer": 2,
+      "explanation": "Admissible means the heuristic never overestimates the true cheapest remaining cost. With that property, A-star is guaranteed to return a cheapest solution."
+    },
+    {
+      "id": "q6",
+      "question": "Which algorithm guarantees a path with the fewest edges in an unweighted graph?",
+      "choices": ["Depth-first search", "Breadth-first search", "Minimax", "Backward chaining"],
+      "answer": 1,
+      "explanation": "BFS explores all paths of length k before any path of length k+1. When every edge costs the same, the first goal it reaches therefore has the fewest edges."
+    },
+    {
+      "id": "q7",
+      "question": "Which reasoning direction starts with known facts and applies rules to derive new facts?",
+      "choices": ["Backward chaining", "Heuristic search", "Alpha-beta pruning", "Forward chaining"],
+      "answer": 3,
+      "explanation": "Forward chaining begins with the facts already known and repeatedly applies rules whose conditions are met. Backward chaining starts from a question or goal and works backward to the facts."
+    },
+    {
+      "id": "q8",
+      "question": "What is a common weakness of hand-written expert systems?",
+      "choices": ["They are hard to maintain and break on cases outside their rules", "They need no knowledge from human experts", "They can never explain their reasoning", "They cannot run on a normal computer"],
+      "answer": 0,
+      "explanation": "Expert systems depend on rules people write and maintain. Missing exceptions make them brittle, and experts find it hard to state all their knowledge as clean rules."
+    },
+    {
+      "id": "q9",
+      "question": "Which description matches a planning action?",
+      "choices": ["A picture of the final goal state", "A step with preconditions and effects", "A random guess made by a trained model", "A table of labeled training examples"],
+      "answer": 1,
+      "explanation": "In planning, each action lists preconditions that must be true before it runs and effects that describe how the world changes after it runs."
+    },
+    {
+      "id": "q10",
+      "question": "In a two-player zero-sum game, what does minimax assume?",
+      "choices": ["Both players always choose the largest immediate reward", "The model is trained from labeled games", "One player maximizes the score while the other minimizes it", "Similar game states are grouped into clusters"],
+      "answer": 2,
+      "explanation": "Minimax assumes your opponent tries to make your score as small as possible while you try to make it as large as possible, so the tree alternates between max and min choices."
+    },
+    {
+      "id": "q11",
+      "question": "What does combinatorial explosion mean in classic search?",
+      "choices": ["The program cannot store any facts", "The search always needs a graphics card", "The program can never prove a conclusion", "The number of possible paths grows too fast to explore them all"],
+      "answer": 3,
+      "explanation": "Each step can branch into many choices, so the number of paths can grow exponentially. That is why heuristics and problem representation matter so much."
+    },
+    {
+      "id": "q12",
+      "question": "Which task is still a good fit for classic search and planning?",
+      "choices": ["Recognizing a blurry photo of a cat", "Finding a short route on a road map", "Writing a poem in a natural style", "Transcribing noisy speech into text"],
+      "answer": 1,
+      "explanation": "Road routing has clear states, actions and costs, which is exactly what search algorithms like BFS, Dijkstra and A-star are designed for. The other tasks involve messy perception or language."
+    }
+  ]
+}

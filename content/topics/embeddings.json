@@ -1,0 +1,196 @@
+{
+  "slug": "embeddings",
+  "title": "Text Embeddings",
+  "area": "retrieval-rag",
+  "level": "beginner",
+  "minutes": 45,
+  "summary": "Learn how text is turned into lists of numbers, how cosine similarity measures meaning, and how embeddings power search, clustering and RAG.",
+  "whyItMatters": [
+    "Computers do not understand words the way we do. They cannot look at 'How do I reset my password?' and a help article titled 'Account recovery steps' and feel that they are about the same thing. **Embeddings** solve this problem by turning text into lists of numbers. In that number space, texts with similar meaning sit close together. Once you see meaning as geometry, a whole family of useful tools suddenly makes sense.",
+    "Embeddings are behind semantic search, recommendations, duplicate detection, clustering and **RAG** (Retrieval-Augmented Generation), where a chatbot looks up useful text before it answers. In every one of these systems, the embedding model decides what counts as 'similar'. If the model is poor, or if documents are cut into bad pieces, the rest of the pipeline cannot save you. Knowing how similarity scores work helps you debug bad search results instead of guessing.",
+    "This lesson is also the bridge to the next two topics. Vector databases exist to store and search millions of embeddings quickly, and RAG combines embeddings with a large language model. The words and ideas you learn here, like vector, dimension, cosine similarity and normalization, appear in every retrieval system you build."
+  ],
+  "simple": [
+    "An **embedding** is a list of numbers that represents the meaning of some text. For example, one model might turn the word 'cat' into `[0.21, -0.04, 0.88, ...]`. Each number in the list is called a **dimension**, and the whole list is called a **vector**. The idea is simple: texts with similar meanings get similar lists. So 'cat', 'kitten' and 'puppy' end up close together, while 'cat' and 'bicycle' end up far apart. A program that converts text into these vectors is called an **embedding model**.",
+    "Why bother with numbers? Because computers are great at math and poor at understanding language. Once meaning is turned into arrows in space, we can measure how close two pieces of text are. This is called **semantic similarity**: similarity in meaning, not just matching letters. 'How do I reset my password' and 'I forgot my login details' share almost no words, yet a good embedding model places them close together. That is what makes semantic search work when plain keyword search fails.",
+    "Imagine each embedding as an arrow that starts at zero. The arrow points in a direction, and its length depends on the numbers inside it. To compare two arrows, we usually measure the angle between them. **Cosine similarity** is a number from -1 to 1 that does exactly this. A score near 1 means the arrows point almost the same way, so the texts are very similar in meaning. A score near 0 means they are unrelated, and a score near -1 means they point in opposite directions. The name comes from the cosine of the angle between the vectors.",
+    "The formula uses the **dot product**. To get the dot product, multiply matching numbers from the two vectors and add the results. That single number grows with both similarity and vector length, so we divide by the lengths of the two vectors. The result is cosine similarity: `dot(a, b) / (length(a) × length(b))`. If we first make every vector length 1, a step called **normalization**, then the dot product alone equals the cosine similarity. Many databases store normalized vectors for this reason, because the math becomes faster and simpler.",
+    "Early **word embeddings** gave one fixed vector per word. Famous examples are **Word2Vec** and **GloVe**, both trained on large amounts of text. They learned useful patterns: the vector for 'king' minus 'man' plus 'woman' lands near 'queen'. But a single vector cannot handle a word with several meanings, because 'bank' gets the same vector in 'river bank' and 'bank loan'. Modern **sentence embeddings** solve this by reading the whole sentence with a transformer and returning one vector for the sentence or paragraph. The same word can now receive different vectors in different contexts.",
+    "How are these models trained? Usually with **contrastive learning**, which teaches by comparison. We show the model pairs of texts that should be close, such as a question and its correct answer, or two paraphrases of the same sentence. We also show pairs that should be far apart, such as the question and an unrelated answer. The model adjusts its numbers so similar pairs move together and different pairs move apart. After seeing millions of pairs, it learns a space where meaning, not just wording, controls distance. That is why the quality of the training pairs matters so much. Embeddings are then used for semantic search, grouping similar items (**clustering**), recommendations, duplicate detection and RAG. They are not magic, though: they can reflect biases in their training data, may perform poorly on specialized fields such as law or medicine, only read a limited amount of text at once, and long documents must be split into smaller **chunks** before embedding."
+  ],
+  "deep": [
+    "### What is actually inside a vector\n\nAn embedding model first breaks text into **tokens**, which are small pieces such as words or parts of words. A transformer processes those tokens and produces a vector for each one. To get a single vector for a whole sentence, the model combines them, often by averaging or by using the output of a special token. This step is called **pooling**. The final vector might have 384, 768 or 1536 dimensions. More dimensions can capture finer distinctions, but they also take more memory and make every comparison a little slower.\n\nThe similarity math is worth knowing by hand. For `a = [1, 0, 1]` and `b = [0.9, 0.1, 0.8]`, the dot product is `1×0.9 + 0×0.1 + 1×0.8 = 1.7`. The length of `a` is about 1.414 and the length of `b` is about 1.208. So the cosine similarity is `1.7 / (1.414 × 1.208) = 0.995`. That is very close to 1, which tells us the two vectors point in almost the same direction. Notice that the score ignores overall size and cares only about direction. If a model outputs vectors that are already normalized, you can skip the division and just use the dot product.",
+    "### Contrastive learning in a little more detail\n\nContrastive learning teaches an embedding model by showing it examples of what should be close and what should be far. A training pair is called **positive** when the two texts mean the same thing, such as two paraphrases, a question and its answer, or a sentence and its translation. A pair is called **negative** when the texts are unrelated. The model encodes both sides into vectors and computes a score. Its training goal is to make positive scores high and negative scores low across a batch of examples. A common loss function for this is called InfoNCE, which is a formal way of saying 'pick the right partner out of many choices'.\n\nGood training data matters more than clever formulas. Many models use pairs found naturally on the web, such as a question and an accepted answer, or a title and the paragraph below it. Teams also mine **hard negatives**: texts that look related but are actually wrong for the query. Those examples force the model to learn fine distinctions. Later, a company may fine-tune a general embedding model on its own domain, such as product descriptions or legal clauses, so that its vectors match that vocabulary. The same idea of pulling matching items together and pushing the rest apart appears in recommendation systems and image search too.",
+    "### Classic word embeddings\n\nBefore transformers, most embeddings were one vector per word. **Word2Vec** came in two flavors. Skip-gram predicts the nearby context words from a center word, while CBOW (continuous bag of words) predicts the center word from its neighbors. Words that appear in similar contexts end up with similar vectors. **GloVe** took a related route: it counted how often words appear together across a huge corpus and found vectors that reproduce those co-occurrence patterns. Both methods are fast, need modest data compared to modern models, and can run on a laptop.\n\nTheir weakness is that each word has exactly one vector. A word like 'light' gets the same representation in 'light as a feather' and 'turn on the light'. Rare words and typos are also a problem, because a word that was never seen during training has no vector at all. Later methods added subword pieces to handle rare words. Modern embedding models go further by reading the full sentence with a transformer, so the vector for a word depends on the words around it. Classic embeddings are still useful for learning and for small offline tasks, but production search and RAG systems usually rely on contextual sentence or passage embeddings.",
+    "### Choosing and running an embedding model\n\nSeveral practical choices decide whether your embeddings work well. First, always embed queries and documents with the **same model and the same version**. Vectors from two different models live in different spaces, so comparing them produces meaningless scores. Store the model name and version next to your vectors so you know when they are out of date. Second, check the input length limit. Most models truncate text that is too long, which silently drops meaning, so you must chunk documents to fit.\n\nThird, think about cost. Large dimensions mean more storage and slower search: a million vectors at 1536 dimensions is several gigabytes of raw numbers. Smaller models with 384 dimensions are often good enough and much cheaper. You can run small open models locally with libraries such as Sentence Transformers, or call an API for stronger models at a per-token price. Fourth, test on your own data. Public leaderboards like MTEB give a rough ranking, but retrieval quality depends on your language, your domain and the length of your texts. Build a small set of real queries with known correct answers and measure how often the right document appears in the top results.",
+    "### Limitations and failure modes\n\nEmbeddings compress meaning into a fixed list of numbers, so they lose information. They can carry **bias** from their training text, for example associating certain jobs with one gender. They can suffer from **domain shift**: a model trained on web text may struggle with medical notes, legal contracts or internal product codes. They are weak at exact details such as names, numbers, error codes and negations. A sentence 'I like this product' and 'I do not like this product' can look surprisingly similar, because most of the words are the same.\n\nLong text must be split into chunks, and chunking itself is a design decision. Cut in the middle of a sentence and you lose the point; make chunks too large and many topics get mixed into one vector. Multilingual quality also varies. Some models handle many languages well, while others quietly perform much worse outside English. Finally, similarity is not truth. Two passages can be close in meaning while one of them is wrong. That is why serious systems pair vector search with keyword search, reranking, and careful testing instead of trusting a raw similarity score."
+  ],
+  "workedExample": {
+    "title": "Measure cosine similarity between toy vectors",
+    "scenario": "A support search engine has already embedded a user query and three short documents into small 3-dimensional toy vectors. You want to rank the documents by how close they are in meaning to the query. Real models may use hundreds or thousands of dimensions, but the arithmetic is exactly the same, so three dimensions make the calculation easy to follow by hand.",
+    "steps": [
+      "Write a function that computes the dot product by multiplying matching entries and adding the results.",
+      "Compute the length of each vector by squaring every entry, adding the squares and taking the square root.",
+      "Divide the dot product by the product of the two lengths to get cosine similarity.",
+      "Score each document against the query and compare the values: near 1 means very similar, near 0 means unrelated, and negative means opposite.",
+      "Rank the documents by score and check that the password reset guide comes first."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    norm_a = math.sqrt(sum(x * x for x in a))\n    norm_b = math.sqrt(sum(y * y for y in b))\n    return dot / (norm_a * norm_b)\n\nquery = [1.0, 0.0, 1.0]\ndocs = {\n    'password reset guide': [0.9, 0.1, 0.8],\n    'banana bread recipe': [0.0, 1.0, 0.0],\n    'opposite topic': [-1.0, 0.0, -1.0],\n}\n\nscored = [(cosine(query, vec), name) for name, vec in docs.items()]\nfor score, name in sorted(scored, reverse=True):\n    print(round(score, 3), name)"
+    },
+    "result": "The output is `0.995 password reset guide`, `0.0 banana bread recipe`, then `-1.0 opposite topic`. The password guide scores 0.995 because its vector points almost the same way as the query. The banana bread vector is perpendicular to the query, so the cosine is exactly 0. The opposite topic points the other way, giving -1. With rounded scores, the ranking is clear: the password guide is the best match. This is also why a score like 0.995 feels strong only when you know your model and data; different models spread scores differently, so compare scores against results on real queries rather than fixed universal cutoffs."
+  },
+  "exercise": {
+    "prompt": "A small search demo has one query vector and four document vectors. Implement the `rank_docs` function so it computes cosine similarity for every document and returns the document names sorted from most similar to least similar. Run the code, report the rounded score for each document, and state which document should be shown first and why.",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\nquery = [1.0, 0.0, 1.0]\ndocs = {\n    'reset-password': [0.8, 0.1, 0.9],\n    'bread-recipe': [0.1, 0.9, 0.0],\n    'account-recovery': [0.7, 0.2, 0.8],\n    'weekend-weather': [0.0, 0.8, 0.3],\n}\n\ndef cosine(a, b):\n    # TODO: finish this function\n    ...\n\ndef rank_docs(query, docs):\n    # TODO: score every doc and sort by score, highest first\n    ...\n\nprint(rank_docs(query, docs))"
+    },
+    "hints": [
+      "Cosine similarity is the dot product divided by the product of both vector lengths. Use math.sqrt for the lengths.",
+      "Python's sum(x * y for x, y in zip(a, b)) computes the dot product in one line.",
+      "Check your ordering: reset-password and account-recovery should be close to each other and far above bread-recipe and weekend-weather."
+    ],
+    "solution": "The query `[1, 0, 1]` is closest to vectors that put large values in the first and third positions, which describe password and account help. Scores are roughly: reset-password 0.995, account-recovery 0.981, weekend-weather 0.248, and bread-recipe 0.078. So reset-password should be shown first, followed closely by account-recovery.\n\n```python\nimport math\n\nquery = [1.0, 0.0, 1.0]\ndocs = {\n    'reset-password': [0.8, 0.1, 0.9],\n    'bread-recipe': [0.1, 0.9, 0.0],\n    'account-recovery': [0.7, 0.2, 0.8],\n    'weekend-weather': [0.0, 0.8, 0.3],\n}\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return dot / (na * nb)\n\ndef rank_docs(query, docs):\n    scored = [(cosine(query, vec), name) for name, vec in docs.items()]\n    scored.sort(reverse=True)\n    return scored\n\nfor score, name in rank_docs(query, docs):\n    print(round(score, 3), name)\n```"
+  },
+  "mistakes": [
+    "Embedding the query with one model and the documents with another. Vectors from different models live in different spaces, so their similarity scores are meaningless.",
+    "Assuming a high cosine score always means the text is correct. Similarity only measures closeness in meaning, not truth or helpfulness.",
+    "Forgetting to chunk long documents before embedding them. Most models truncate text that is too long, so the end of a long document may never be represented.",
+    "Comparing raw dot products of unnormalized vectors as if they were cosine scores. Length differences can make an unrelated but long vector look like a strong match.",
+    "Using one fixed similarity threshold copied from a blog post. Every embedding model produces a different score range, so check thresholds on your own queries.",
+    "Keeping old stored vectors after upgrading the embedding model. Queries in the new space will not match documents embedded in the old space.",
+    "Expecting embeddings to find exact error codes, product IDs or names. Those details are hard for dense vectors, so pair them with keyword search."
+  ],
+  "diagram": "flowchart LR\n  A[Text] --> B[Embedding model]\n  B --> C[Vector of numbers]\n  C --> D[Cosine similarity]\n  D --> E[Ranked results]\n  E --> F[Semantic search or RAG]",
+  "diagramCaption": "The core path of an embedding system: text becomes a vector, similarity compares vectors, and the ranked results feed search or RAG.",
+  "visualSteps": [
+    {
+      "title": "Text becomes a vector of numbers",
+      "description": "An embedding model reads tokens and produces a list of numbers. Each position in the list is a dimension, and the whole list is a point in meaning space.",
+      "diagram": "flowchart LR\n  A[Input sentence] --> B[Tokenizer]\n  B --> C[Embedding model]\n  C --> D[Vector with many dimensions]\n  D --> E[Nearby points share meaning]"
+    },
+    {
+      "title": "Cosine similarity measures the angle",
+      "description": "Cosine similarity compares the directions of two vectors by using the dot product and their lengths. A score near 1 means the same direction and very similar meaning.",
+      "diagram": "flowchart TD\n  A[Two vectors] --> B[Multiply matching numbers and sum]\n  B --> C[Divide by the product of lengths]\n  C --> D[Score from minus one to one]\n  D --> E[High score means similar meaning]\n  D --> F[Near zero means unrelated]"
+    },
+    {
+      "title": "From scores to ranked search results",
+      "description": "A search system embeds the query and every document, then sorts documents by similarity. Keyword search can run alongside vector search to catch exact terms.",
+      "diagram": "flowchart LR\n  A[Query] --> B[Embed query]\n  C[Documents] --> D[Embed documents]\n  B --> E[Compare each document with cosine similarity]\n  D --> E\n  E --> F[Sort by score and return top results]"
+    }
+  ],
+  "glossary": [
+    { "term": "Embedding", "definition": "A list of numbers that represents the meaning of text, an image or another item so computers can compare them with math." },
+    { "term": "Vector", "definition": "A list of numbers treated as a single unit, such as one point in space or one embedding for a sentence." },
+    { "term": "Dimension", "definition": "One position or number in a vector. A 768-dimensional embedding has 768 numbers." },
+    { "term": "Semantic similarity", "definition": "How close two pieces of text are in meaning, even when they share few or no exact words." },
+    { "term": "Cosine similarity", "definition": "A similarity score from -1 to 1 that measures the angle between two vectors. Near 1 means almost the same direction." },
+    { "term": "Dot product", "definition": "The sum of matching multiplied entries of two vectors. Divided by vector lengths, it gives cosine similarity." },
+    { "term": "Normalization", "definition": "Rescaling a vector so its length is 1. Then the dot product of two vectors equals their cosine similarity." },
+    { "term": "Embedding model", "definition": "A trained model, usually based on a transformer, that converts text into embedding vectors." },
+    { "term": "Word embedding", "definition": "A classic approach that gives each word one fixed vector, such as Word2Vec or GloVe, without considering the sentence around it." },
+    { "term": "Contrastive learning", "definition": "Training by pulling matching or similar examples close together in vector space while pushing unrelated examples apart." },
+    { "term": "Sentence embedding", "definition": "A single vector that represents a whole sentence or paragraph, produced by a model that reads the full context." },
+    { "term": "Chunking", "definition": "Splitting a long document into smaller pieces before embedding, so each piece fits the model's input limit and stays focused." },
+    { "term": "Context window", "definition": "The maximum amount of text, measured in tokens, that a model can read at one time." },
+    { "term": "RAG (Retrieval-Augmented Generation)", "definition": "A pattern where a system retrieves relevant text by similarity and gives it to a language model before the model answers." }
+  ],
+  "resources": [
+    { "title": "Google Machine Learning Crash Course: Embeddings", "url": "https://developers.google.com/machine-learning/crash-course/embeddings", "type": "course", "note": "A clear lesson with videos and examples that introduces embeddings, similarity and how models learn meaning from data." },
+    { "title": "Efficient Estimation of Word Representations in Vector Space", "url": "https://arxiv.org/abs/1301.3781", "type": "paper", "note": "The original Word2Vec paper that made classic word embeddings popular and shows how vector arithmetic captures meaning." },
+    { "title": "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks", "url": "https://arxiv.org/abs/1908.10084", "type": "paper", "note": "The paper behind many modern sentence embedding models, explaining how to turn whole sentences into comparable vectors." },
+    { "title": "Sentence Transformers Documentation", "url": "https://www.sbert.net/", "type": "docs", "note": "Official docs for a popular Python library that lets you create sentence embeddings locally and search them." },
+    { "title": "TensorFlow: Word Embeddings Tutorial", "url": "https://www.tensorflow.org/text/guide/word_embeddings", "type": "tutorial", "note": "A hands-on walkthrough that trains small word embeddings and explores them with the Embedding Projector." },
+    { "title": "Speech and Language Processing, 3rd Edition Draft", "url": "https://web.stanford.edu/~jurafsky/slp3/", "type": "book", "note": "A free classic textbook whose chapters on vector semantics and neural language models explain embeddings in depth." }
+  ],
+  "prerequisites": ["neural-networks"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is an embedding?",
+      "choices": ["A list of numbers that represents the meaning of text", "A saved copy of the original document", "A list of keywords sorted by frequency", "A type of database index for exact text matches"],
+      "answer": 0,
+      "explanation": "An embedding is a vector, a list of numbers, produced by a model so that texts with similar meanings get similar numbers."
+    },
+    {
+      "id": "q2",
+      "question": "Two text embeddings point in almost the same direction. What does their cosine similarity tell us?",
+      "choices": ["The texts are exactly identical word for word", "The texts are very similar in meaning", "The texts are unrelated in meaning", "The texts must be in different languages"],
+      "answer": 1,
+      "explanation": "Cosine similarity measures the angle between vectors. An angle near zero gives a score near 1, meaning the texts are close in meaning even if the wording differs."
+    },
+    {
+      "id": "q3",
+      "question": "What range of values can cosine similarity produce?",
+      "choices": ["0 to 1", "1 to 100", "-1 to 1", "-100 to 100"],
+      "answer": 2,
+      "explanation": "The cosine of an angle is between -1 and 1. In embedding terms, 1 means the vectors point the same way, 0 means perpendicular, and -1 means opposite directions."
+    },
+    {
+      "id": "q4",
+      "question": "Why is the raw dot product alone a poor similarity score for vectors of different lengths?",
+      "choices": ["It only works for image embeddings", "It is always negative for text", "It requires an internet connection to compute", "It grows with vector length as well as with similarity"],
+      "answer": 3,
+      "explanation": "A longer vector has larger numbers, so the dot product can be large even for a weak match. Dividing by the two lengths gives cosine similarity, which ignores overall size."
+    },
+    {
+      "id": "q5",
+      "question": "What happens after you normalize two vectors to length 1?",
+      "choices": ["Their dot product equals their cosine similarity", "Their cosine similarity becomes zero", "They become longer and more accurate", "They always point in opposite directions"],
+      "answer": 0,
+      "explanation": "When both vector lengths are 1, dividing by the product of the lengths changes nothing, so the dot product is exactly the cosine similarity."
+    },
+    {
+      "id": "q6",
+      "question": "Which statement about classic word embeddings such as Word2Vec is true?",
+      "choices": ["They give a different vector for a word in every sentence", "They require a vector database to train", "They give one fixed vector per word, whatever the context", "They only work for sentences longer than a page"],
+      "answer": 2,
+      "explanation": "Classic word embeddings assign one static vector per word, so a word like 'bank' gets the same vector in every sentence. Modern contextual models avoid this."
+    },
+    {
+      "id": "q7",
+      "question": "Which pair is a good positive example for contrastive learning?",
+      "choices": ["A question and an unrelated news article", "A question and its correct answer", "Two random sentences from different topics", "A sentence and its own vector length"],
+      "answer": 1,
+      "explanation": "A positive pair contains two texts that should end up close in vector space. A question and its correct answer are exactly that kind of pair."
+    },
+    {
+      "id": "q8",
+      "question": "Why do long documents need chunking before embedding?",
+      "choices": ["Embedding models cannot read numbers", "Chunks make the vectors longer", "Cosine similarity only works on short words", "Embedding models only read a limited amount of text at once"],
+      "answer": 3,
+      "explanation": "Most embedding models have a maximum input length and truncate text that is too long. Chunking keeps each piece inside the limit and makes retrieval more focused."
+    },
+    {
+      "id": "q9",
+      "question": "Which of these is NOT a typical use of embeddings?",
+      "choices": ["Semantic search over support articles", "Clustering similar customer messages", "Making a relational database run SQL joins faster", "Recommending items similar to ones a user liked"],
+      "answer": 2,
+      "explanation": "Embeddings are used for meaning-based tasks like search, clustering and recommendations. They do not speed up SQL joins in a relational database."
+    },
+    {
+      "id": "q10",
+      "question": "You embed queries with model A and documents with model B. What is the main problem?",
+      "choices": ["The vectors live in different spaces, so the similarity scores are meaningless", "Nothing is wrong because all embedding models share one space", "Cosine similarity automatically corrects the mismatch", "The query text becomes longer"],
+      "answer": 0,
+      "explanation": "Each embedding model learns its own coordinate system. Comparing vectors from two different models mixes spaces and produces scores that do not reflect meaning."
+    },
+    {
+      "id": "q11",
+      "question": "Which of these is a real limitation of embeddings?",
+      "choices": ["They can represent only single words", "They always give the same vector for every language", "They cannot be stored in a database", "They may reflect bias and work worse on specialized domains"],
+      "answer": 3,
+      "explanation": "Embeddings inherit biases from training data and can lose accuracy when moved to unfamiliar fields such as law, medicine or internal company jargon."
+    },
+    {
+      "id": "q12",
+      "question": "A team switches to a new embedding model. What should it do with the stored document vectors?",
+      "choices": ["Keep old vectors because they still match new queries", "Re-embed the documents with the new model so queries and documents share one space", "Normalize the old vectors twice", "Convert the old vectors into text"],
+      "answer": 1,
+      "explanation": "The new model produces vectors in a new space. All documents must be embedded again with the same model and version that embeds the queries."
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+{
+  "slug": "cnns",
+  "title": "Convolutional Neural Networks (CNNs)",
+  "area": "deep-learning",
+  "level": "intermediate",
+  "minutes": 60,
+  "summary": "Understand how CNNs see images: pixels and channels, convolution kernels, stride and padding, feature maps, pooling, weight sharing and the classic conv to pool to dense architecture.",
+  "whyItMatters": [
+    "Convolutional neural networks are the workhorses of computer vision. They power face unlock on phones, medical scan analysis, self-driving car perception, text recognition and visual search. Many vision-language models and image generators also use CNN-style layers or ideas.",
+    "CNNs reuse the neurons, activations, losses and gradients from basic neural networks but add two powerful ideas: local patterns and weight sharing. A dense layer connected to every pixel of a modest photo would need millions of weights and would ignore that nearby pixels belong together. A CNN looks at small patches with a small reusable filter, so it needs far fewer parameters and can spot a pattern wherever it appears in the image.",
+    "Learning CNNs also teaches how architecture encodes assumptions about a problem. Convolution assumes local structure matters, pooling assumes small shifts should not change the answer, and depth builds simple features into complex ones. These same ideas appear in modern vision transformers, diffusion models and even audio and time-series networks, so this lesson pays off far beyond image classification."
+  ],
+  "simple": [
+    "To a computer, an image is just a grid of numbers. Each tiny square is a **pixel**, and each pixel stores a brightness value, usually from 0 to 255. A grayscale image is one grid of pixels, while a color image has three grids called **channels**: one for red, one for green and one for blue. The width, height and number of channels describe the image's shape. Importantly, pixels close to each other are related, which is why the grid layout matters.",
+    "A **convolution** slides a small grid called a **kernel** or filter over the image. At each position, the kernel covers a small patch of the image, multiplies each pixel by the matching kernel weight, adds all those products, and adds a bias. That single number becomes one cell of an output grid called a **feature map**. A simple kernel can detect vertical edges; others detect corners, blobs or textures. In a CNN, the kernel values are weights learned during training.",
+    "**Stride** controls how far the kernel jumps between positions. A stride of 1 moves one pixel at a time; a stride of 2 skips every other position, so the feature map is about half the width and height. **Padding** adds a border of extra pixels, usually zeros, around the image so the kernel can also center on edge pixels. Padding preserves information at the borders and lets us control the output size. The output size for one side is `floor((input_size - kernel_size + 2 * padding) / stride) + 1`.",
+    "Each filter produces one feature map, and the collection of maps from all filters becomes the input **channels** for the next layer. If a layer has 64 filters, its output has 64 channels. A filter in that next layer covers all 64 channels at once, so its depth equals the input channel count. This is how channels are different from RGB color channels: after the first layer, channels represent learned patterns such as edges or textures rather than colors.",
+    "**Pooling** shrinks feature maps. Max pooling looks at a small window, such as 2 by 2 values, and keeps only the largest one. Average pooling keeps the average. Pooling has no learned weights; it is a fixed rule applied separately to each channel. A 2 by 2 max pool with stride 2 halves the width and height. Pooling reduces computation, makes the next layers look at a wider area of the image, and gives the network a little tolerance to small shifts in the pattern.",
+    "A typical CNN repeats a simple pattern: convolution, an activation such as ReLU, then pooling. Early layers learn edges and colors, middle layers learn textures and parts, and later layers learn whole objects. Near the end, the feature maps are **flattened** into one long list of numbers and passed to one or more dense layers, which output class scores through a softmax. The same kernel is reused at every position, which is called weight sharing."
+  ],
+  "deep": [
+    "### Images as numbers and the convolution operation\n\nAn image is stored as a block of numbers with three dimensions: height, width and channels. A color photo might have shape 224 by 224 by 3. A filter for the first layer has shape kernel_height by kernel_width by 3, so it covers all color channels of a small patch. If the kernel is 3 by 3, it contains 27 weights plus one bias. The filter slides over every valid position, and each position produces one output number. All those numbers together form a 2D map for that filter.\n\nFor one output value, multiply each value in the image patch by the matching kernel weight, add all the products, then add the bias. For example, a 2 by 2 patch `[[1, 2], [3, 4]]` with kernel `[[1, 0], [0, 1]]` gives `1*1 + 2*0 + 3*0 + 4*1 = 5`. The patch is a local receptive field: the output value can only see that small region of the input. A layer with `C_in` input channels and `C_out` filters has `(kernel_height * kernel_width * C_in + 1) * C_out` learnable weights. For 3 input channels, 3 by 3 kernels and 64 filters, that is `(27 + 1) * 64 = 1792` weights, plus biases included in the count.\n\nEach output cell is the result of a local weighted sum, and the same weights are used at every position. This is what makes a convolution layer a sparse, shared version of a dense layer. The repeating multiply-accumulate pattern is also fast on graphics processors.",
+    "### Padding, stride and output sizes\n\nTwo settings control the shape of a convolution's output. Padding adds a border of zeros (or another value) around the input, increasing its effective height and width by twice the padding amount. 'Valid' padding means no padding, so the output shrinks. 'Same' padding chooses enough padding that the output has the same width and height as the input when stride is 1. Keeping the size stable is useful because it prevents the image from vanishing too quickly as layers stack up, and it lets border pixels take part in as many windows as interior pixels.\n\nStride is the step size between kernel positions. With stride 1 the kernel visits every possible position; with stride 2 it visits every other position, roughly halving the output. Strided convolution is a learned way to downsample, while pooling is a fixed way. The output size formula is `floor((W - K + 2P) / S) + 1` for width, where W is input width, K is kernel width, P is padding and S is stride. For a 32 by 32 input with a 5 by 5 kernel, padding 2 and stride 1: `(32 - 5 + 4) / 1 + 1 = 32`. The same input with stride 2 gives `floor(31 / 2) + 1 = 16`.\n\nAs layers stack, each neuron's receptive field, the area of the original image that can affect it, grows. Pooling and striding make this growth faster. By the final layers a single feature can depend on almost the whole image. Choosing kernel size, stride and padding is a trade between detail, compute cost and how quickly the network sees a wide context.",
+    "### Channels, feature maps and pooling\n\nAfter the first convolution, we usually have many feature maps. A layer with 64 filters outputs 64 channels. A following 3 by 3 filter must therefore have depth 64 so it can combine information across all those maps. Think of each channel as a different kind of evidence: one might respond to horizontal edges, another to green areas, another to corners. Later filters combine that evidence into more complex detectors, like 'eye-like pattern' or 'wheel-like pattern'.\n\nPooling reduces each feature map independently. In max pooling with a 2 by 2 window and stride 2, each group of four values becomes the largest of the four. Average pooling uses the mean instead. Max pooling keeps the strongest activation in each neighborhood, which helps preserve a detected feature even if it shifts slightly. Pooling has no weights to learn, so it adds no parameters and no gradients; it just changes the layout of the data. It does throw away fine location information, which is fine for classification but can hurt tasks that need exact positions, such as detecting small objects or labelling every pixel.\n\n Modern CNN designs also use strided convolutions instead of some pooling layers and global average pooling before the classifier, but the core vocabulary of multi-channel feature maps and shrinking spatial size remains the same.",
+    "### Weight sharing and parameter efficiency\n\nCompare a dense layer with a convolution layer on a 224 by 224 color image. Flattening the image gives 150,528 input numbers. A single dense layer of 1,000 neurons would need 150,528,000 weights plus biases: over 150 million parameters for just one layer. A convolution layer with 64 filters of size 3 by 3 by 3 needs only `(3*3*3 + 1) * 64 = 1,792` parameters. The gap is enormous, and it comes from two assumptions: each output looks only at a local patch, and the same patch detector is useful everywhere.\n\nWeight sharing means a filter that detects a vertical edge in the top-left corner can also detect one in the bottom-right, because it uses the exact same weights at every position. This gives the network a built-in tolerance to where a pattern appears. It also means the network learns from every patch simultaneously, so it needs fewer examples to learn a detector. Stacking layers builds a hierarchy: edges become textures, textures become parts, and parts become objects. This is often called the inductive bias of CNNs, a built-in assumption that nearby pixels form meaningful local patterns.\n\nLocal connections and sharing make CNNs efficient, but they do not make them magic. A CNN still needs enough varied training data, and it can overfit a small dataset. Data augmentation, such as random crops, flips and color shifts, helps by showing the network the same objects in new positions and conditions.",
+    "### A typical CNN and where it is used\n\nA classic CNN architecture stacks several blocks of convolution, ReLU activation and pooling. The first block sees the raw image and learns simple filters. Each later block sees smaller, deeper feature maps and learns more abstract combinations. Near the end, a flatten layer turns the remaining maps into a long vector, which feeds one or more dense layers. The final dense layer has one output per class, and softmax turns those scores into probabilities. Modern image classifiers may have dozens of layers and millions of parameters, but the overall flow is the same.\n\nHistorical milestones show the growth of the idea. LeNet was used for handwritten digit recognition in the 1990s. AlexNet in 2012 showed that a deep CNN trained on graphical processors could dramatically win the ImageNet image classification challenge. Since then, CNNs have been used for face recognition, optical character recognition, medical image screening, satellite and astronomy image analysis, self-driving perception and industrial defect detection. They also appear inside detection models that draw boxes around objects and segmentation models that label every pixel.\n\nCNNs have limits. They are tuned for local patterns, so tasks that need long-range reasoning about a whole scene may benefit from attention-based vision transformers, which now compete with or beat the best CNNs on large datasets. Even so, CNNs are smaller and often work well when data is limited, and their ideas of local filters, channels and pooling remain in hybrid and modern vision systems."
+  ],
+  "workedExample": {
+    "title": "Apply an edge filter and check the output size",
+    "scenario": "You have a 5 by 5 grayscale image whose middle-right columns are bright. You want to detect the vertical brightness change with a 3 by 3 edge kernel. The kernel has -1 in its left column, 0 in the middle and +1 in the right column. You will slide it with stride 1 and no padding, collect every weighted sum into a feature map, and confirm the output shape using the size formula.",
+    "steps": [
+      "Store the image and kernel as NumPy arrays. The image has shape 5 by 5 and the kernel has shape 3 by 3.",
+      "Use the size formula to predict the feature map size: (5 - 3) / 1 + 1 = 3, so the result should be 3 by 3.",
+      "Loop over every valid top-left corner of a 3 by 3 patch and multiply the patch by the kernel element by element.",
+      "Sum each patch's products and store the result in the matching position of the output array.",
+      "Print the output shape and first row, then check that values differ near the brightness change."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import numpy as np\n\nimage = np.array([\n    [0, 0, 1, 1, 0],\n    [0, 0, 1, 1, 0],\n    [0, 0, 1, 1, 0],\n    [0, 0, 1, 1, 0],\n    [0, 0, 1, 1, 0],\n])\n\nkernel = np.array([\n    [-1, 0, 1],\n    [-1, 0, 1],\n    [-1, 0, 1],\n])\n\ndef convolve(image, kernel, stride=1, pad=0):\n    if pad:\n        image = np.pad(image, pad)\n    kh, kw = kernel.shape\n    out_h = (image.shape[0] - kh) // stride + 1\n    out_w = (image.shape[1] - kw) // stride + 1\n    out = np.zeros((out_h, out_w), dtype=int)\n    for i in range(out_h):\n        for j in range(out_w):\n            patch = image[i*stride:i*stride+kh, j*stride:j*stride+kw]\n            out[i, j] = int(np.sum(patch * kernel))\n    return out\n\nresult = convolve(image, kernel)\nprint(result.shape)  # (3, 3)\nprint(result[0])     # [ 3  3 -3]"
+    },
+    "result": "The output is a 3 by 3 feature map, as predicted by `(5 - 3) / 1 + 1 = 3`. In the first row, the values are 3, 3 and -3. The first two windows contain the dark-to-bright step, so the kernel's +1 column lands on bright pixels and its -1 column lands on dark pixels, giving a positive score. The third window contains the bright-to-dark step, so the sign flips to negative. Other rows are the same because the image is the same in every row. Larger positive or negative activations mean the filter found a strong match for its pattern. With padding or stride changes, the same code produces a different output shape."
+  },
+  "exercise": {
+    "prompt": "Part 1: Use the output size formula `floor((W - K + 2P) / S) + 1` to compute the width and height after each operation: (a) a 32 by 32 input with a 5 by 5 kernel, padding 2 and stride 1; (b) the same input and kernel with padding 2 and stride 2; (c) a 28 by 28 input with a 3 by 3 kernel, padding 0 and stride 1.\n\nPart 2: Complete the `convolve` function below so it applies the given 3 by 3 kernel to the 4 by 4 image with stride 1 and no padding. Print the resulting 2 by 2 feature map and explain what the kernel is reacting to.",
+    "starterCode": {
+      "language": "python",
+      "content": "import numpy as np\n\nimage = np.array([\n    [0, 0, 1, 1],\n    [0, 1, 1, 0],\n    [1, 1, 0, 0],\n    [1, 0, 0, 0],\n])\nkernel = np.array([\n    [1, 0, -1],\n    [1, 0, -1],\n    [1, 0, -1],\n])\n\ndef convolve(image, kernel, stride=1, pad=0):\n    if pad:\n        image = np.pad(image, pad)\n    kh, kw = kernel.shape\n    out_h = ...  # TODO: use the size formula\n    out_w = ...  # TODO: use the size formula\n    out = np.zeros((out_h, out_w), dtype=int)\n    for i in range(out_h):\n        for j in range(out_w):\n            patch = image[i*stride:i*stride+kh, j*stride:j*stride+kw]\n            out[i, j] = ...  # TODO: multiply patch by kernel and sum\n    return out\n\nprint(convolve(image, kernel))"
+    },
+    "hints": [
+      "For Part 1, plug the numbers into `floor((W - K + 2P) / S) + 1`. In Python, `//` gives integer floor division.",
+      "For (a), `(32 - 5 + 4) // 1 + 1 = 32`. For (b), halving the stride doubles the step, so the result is 16.",
+      "Inside the loop the patch has the same shape as the kernel, so `np.sum(patch * kernel)` gives one output value.",
+      "The kernel has positive weights on the left column and negative weights on the right, so it responds to brightness changes across columns."
+    ],
+    "solution": "Part 1: (a) `floor((32 - 5 + 4) / 1) + 1 = 32`, so the output is 32 by 32. (b) `floor((32 - 5 + 4) / 2) + 1 = floor(31 / 2) + 1 = 15 + 1 = 16`, so the output is 16 by 16. (c) `floor((28 - 3 + 0) / 1) + 1 = 26`, so the output is 26 by 26.\n\nPart 2: The output is `[[-1, 1], [1, 2]]`. The top-left window has bright pixels on its right side, so the negative kernel weights dominate and the score is -1. The other windows have brighter pixels on the left side or a diagonal pattern, producing positive scores. The kernel is a vertical edge detector: it measures the difference between the brightness on its left side and its right side. Its values are fixed by hand here, but in a CNN these nine numbers would be learned during training.\n\nSolution code:\n\n```python\ndef convolve(image, kernel, stride=1, pad=0):\n    if pad:\n        image = np.pad(image, pad)\n    kh, kw = kernel.shape\n    out_h = (image.shape[0] - kh) // stride + 1\n    out_w = (image.shape[1] - kw) // stride + 1\n    out = np.zeros((out_h, out_w), dtype=int)\n    for i in range(out_h):\n        for j in range(out_w):\n            patch = image[i*stride:i*stride+kh, j*stride:j*stride+kw]\n            out[i, j] = int(np.sum(patch * kernel))\n    return out\n\nprint(convolve(image, kernel))\n# [[-1  1]\n#  [ 1  2]]\n```"
+  },
+  "mistakes": [
+    "Forgetting that the kernel depth must equal the number of input channels. A 3 by 3 filter on a 3-channel color image is really 3 by 3 by 3.",
+    "Using the output size formula carelessly. Padding adds twice its value to the input size, and stride divides the remaining span with a floor.",
+    "Connecting a dense layer directly to raw pixels. On large images this creates millions of weights and ignores the local grid structure.",
+    "Thinking pooling layers have learned weights. Max pooling and average pooling are fixed rules, though their window size and stride are chosen by the designer.",
+    "Confusing the number of filters with the kernel size. Kernel size is the width and height of each filter; the number of filters sets the output channels.",
+    "Flattening too early or forgetting to flatten before dense layers. Spatial feature maps must be turned into a vector before a dense classifier can use them.",
+    "Assuming deeper CNNs are always better. Very deep models need more data, careful training and tricks like residual connections to avoid optimization problems."
+  ],
+  "diagram": "flowchart LR\n  A[Input image] --> B[Convolution]\n  B --> C[ReLU activation]\n  C --> D[Pooling]\n  D --> E[More convolution and pooling]\n  E --> F[Flatten]\n  F --> G[Dense layers]\n  G --> H[Class probabilities]",
+  "diagramCaption": "A typical CNN stacks convolution and pooling blocks, then flattens the feature maps and uses dense layers to produce class scores.",
+  "visualSteps": [
+    {
+      "title": "An image is a grid of numbers",
+      "description": "Each pixel stores a brightness value. A color image has three channel grids for red, green and blue that together describe each pixel.",
+      "diagram": "flowchart LR\n  A[Color image] --> B[Red channel grid]\n  A --> C[Green channel grid]\n  A --> D[Blue channel grid]\n  B --> E[Stack into height width and channels]\n  C --> E\n  D --> E"
+    },
+    {
+      "title": "A kernel slides over a patch",
+      "description": "The kernel multiplies each pixel in a small patch and sums the results. Sliding it across the whole image builds one feature map.",
+      "diagram": "flowchart LR\n  A[Image patch] --> C[Multiply by kernel weights]\n  B[Kernel] --> C\n  C --> D[Sum plus bias]\n  D --> E[One feature map value]\n  E --> F[Slide to next position]"
+    },
+    {
+      "title": "Spatial size shrinks while channels grow",
+      "description": "Convolution and pooling make the width and height smaller, while more filters create deeper channels of learned features. Dense layers finish the job.",
+      "diagram": "flowchart LR\n  A[Input 32 by 32 by 3] --> B[Conv and pool 16 by 16 by 32]\n  B --> C[Conv and pool 8 by 8 by 64]\n  C --> D[Flatten]\n  D --> E[Dense layer]\n  E --> F[Output classes]"
+    }
+  ],
+  "glossary": [
+    { "term": "Pixel", "definition": "One tiny square of an image that stores a brightness or color value." },
+    { "term": "Channel", "definition": "One grid of values in an image or feature map, such as the red channel or a learned filter response." },
+    { "term": "Convolution", "definition": "Sliding a small weighted kernel over an input, multiplying and summing patches to produce a feature map." },
+    { "term": "Kernel", "definition": "A small grid of learnable weights that is slid over an image to detect a local pattern; also called a filter." },
+    { "term": "Feature map", "definition": "The grid of outputs produced by one filter as it slides across the input." },
+    { "term": "Stride", "definition": "The number of pixels the kernel moves between positions; a larger stride produces a smaller output." },
+    { "term": "Padding", "definition": "Extra pixels, usually zeros, added around the border of an input so edge pixels can be processed and size can be controlled." },
+    { "term": "Pooling", "definition": "A fixed operation that shrinks a feature map by keeping the maximum or average value in each small window." },
+    { "term": "Weight sharing", "definition": "Using the same kernel weights at every position in the image, which reduces parameters and detects patterns anywhere." },
+    { "term": "Receptive field", "definition": "The area of the original input that can influence one output neuron." },
+    { "term": "Flatten", "definition": "Turning a multi-dimensional set of feature maps into one long one-dimensional vector before dense layers." },
+    { "term": "Dense layer", "definition": "A fully connected layer where every neuron receives every value from the previous layer." },
+    { "term": "ReLU", "definition": "An activation function that keeps positive values and turns negative values into zero." },
+    { "term": "Softmax", "definition": "A function that turns a list of raw class scores into probabilities that are positive and add up to one." }
+  ],
+  "resources": [
+    { "title": "CS231n: Convolutional Neural Networks", "url": "https://cs231n.github.io/convolutional-networks/", "type": "tutorial", "note": "A detailed but clear explanation of convolution layers, pooling, architectures and parameter counts." },
+    { "title": "Stanford CS231n course site", "url": "https://cs231n.stanford.edu/", "type": "course", "note": "Course materials, lectures and assignments on visual recognition and deep learning." },
+    { "title": "PyTorch Conv2d documentation", "url": "https://pytorch.org/docs/stable/generated/torch.nn.Conv2d.html", "type": "docs", "note": "Official reference for 2D convolution in PyTorch, including stride, padding and output size details." },
+    { "title": "TensorFlow: Convolutional Neural Network tutorial", "url": "https://www.tensorflow.org/tutorials/images/cnn", "type": "tutorial", "note": "A step by step tutorial that builds and trains an image classifier with convolution and pooling layers." },
+    { "title": "CNN Explainer", "url": "https://poloclub.github.io/cnn-explainer/", "type": "tool", "note": "An interactive visualization that lets you watch kernels, feature maps and pooling on a real image." },
+    { "title": "Dive into Deep Learning: Convolutional Neural Networks", "url": "https://d2l.ai/chapter_convolutional-neural-networks/index.html", "type": "book", "note": "A free textbook chapter explaining convolution, padding, stride, channels and pooling with code." }
+  ],
+  "prerequisites": ["neural-networks"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "How is a color image usually represented for a CNN?",
+      "choices": ["A single list of words", "Two numbers for width and height only", "A grid of pixels with three channel grids for red, green and blue", "A set of if-then rules"],
+      "answer": 2,
+      "explanation": "A color image has three channel grids for red, green and blue, together with height and width. The CNN starts from these pixel values."
+    },
+    {
+      "id": "q2",
+      "question": "What does a convolution layer do?",
+      "choices": ["Slides a small kernel over the input, multiplies and sums patches to make feature maps", "Sorts the pixels by brightness", "Deletes the smallest pixels from the image", "Connects every pixel to every output with its own weight"],
+      "answer": 0,
+      "explanation": "A convolution slides a kernel over each local patch of the input. Each patch's weighted sum becomes one cell of a feature map, and every position uses the same kernel weights."
+    },
+    {
+      "id": "q3",
+      "question": "A 32 by 32 input goes through a 5 by 5 kernel with padding 2 and stride 1. What is the output size?",
+      "choices": ["28 by 28", "32 by 32", "36 by 36", "16 by 16"],
+      "answer": 1,
+      "explanation": "Using floor((32 - 5 + 2*2) / 1) + 1 gives 32, so the output stays 32 by 32. The padding of 2 exactly compensates for the 5 by 5 kernel."
+    },
+    {
+      "id": "q4",
+      "question": "What effect does a stride of 2 have on a convolution?",
+      "choices": ["It adds zeros around the border", "It increases the number of channels", "It learns the kernel weights", "It makes the kernel jump two pixels at a time and shrinks the output"],
+      "answer": 3,
+      "explanation": "Stride is the step size between kernel positions. With stride 2 the kernel visits roughly half as many positions across, so the output width and height are about half."
+    },
+    {
+      "id": "q5",
+      "question": "Why is padding often used in convolution layers?",
+      "choices": ["It multiplies the number of filters", "It removes the need for activation functions", "It adds border pixels so edge information is kept and output size can be controlled", "It makes pooling unnecessary"],
+      "answer": 2,
+      "explanation": "Padding places extra pixels, usually zeros, around the image. That lets kernels center on border pixels and allows the designer to keep the output size the same as the input."
+    },
+    {
+      "id": "q6",
+      "question": "What does a 2 by 2 max pooling layer do?",
+      "choices": ["Keeps the largest value in each small window, shrinking the feature map", "Averages all pixels in the whole image", "Multiplies every value by a learned weight", "Adds a new color channel"],
+      "answer": 0,
+      "explanation": "Max pooling takes the maximum value in each window, for example each 2 by 2 group. This shrinks the map while keeping the strongest activation in each neighborhood."
+    },
+    {
+      "id": "q7",
+      "question": "What does weight sharing mean in a CNN?",
+      "choices": ["The same kernel is reused at every position in the image", "Every pixel gets its own separate weight", "Weights are shared between different images in a batch", "All layers use a single neuron"],
+      "answer": 0,
+      "explanation": "A single filter's weights slide across the entire image, so the same pattern detector is applied everywhere. This reduces parameters and helps the network spot the pattern in any position."
+    },
+    {
+      "id": "q8",
+      "question": "A convolution layer has 16 filters and receives a 3-channel color image. How many output channels does it produce?",
+      "choices": ["1", "3", "16", "48"],
+      "answer": 2,
+      "explanation": "Each filter produces one feature map, and the maps stack as output channels. Sixteen filters produce 16 channels regardless of the three input color channels."
+    },
+    {
+      "id": "q9",
+      "question": "Which order matches a typical CNN?",
+      "choices": ["Dense -> convolution -> pooling", "Convolution -> activation -> pooling -> flatten -> dense", "Pooling -> flatten -> convolution -> dense", "Convolution -> softmax -> pooling -> dense"],
+      "answer": 1,
+      "explanation": "A typical CNN repeats convolution, activation such as ReLU, and pooling, then flattens the maps and finishes with dense layers. Softmax normally comes at the very end."
+    },
+    {
+      "id": "q10",
+      "question": "Why do CNNs need far fewer parameters than a dense layer on raw pixels?",
+      "choices": ["They store images at lower resolution", "They use no biases", "They do not need training", "Local connections and weight sharing mean each small kernel is reused everywhere"],
+      "answer": 3,
+      "explanation": "A dense layer connects every pixel to every output, which quickly creates millions of weights. A CNN connects each output to a small local patch and reuses the same kernel at every position."
+    },
+    {
+      "id": "q11",
+      "question": "Which statement about pooling is true?",
+      "choices": ["Pooling has no learned weights; it applies a fixed rule like taking the maximum", "Pooling learns one weight per pixel", "Pooling increases the number of channels", "Pooling replaces the loss function"],
+      "answer": 0,
+      "explanation": "Max pooling and average pooling are fixed operations with no parameters to train. The window size and stride are design choices, not learned weights."
+    },
+    {
+      "id": "q12",
+      "question": "Why are CNNs especially well suited to images?",
+      "choices": ["They read the text embedded in pictures", "They always need less memory than any other model", "They detect local patterns anywhere in the image and build them into larger features", "They do not require any training data"],
+      "answer": 2,
+      "explanation": "Images have local structure, and nearby pixels are related. CNNs use kernels to detect local patterns at every position and stack layers so simple features combine into complex objects."
+    }
+  ]
+}

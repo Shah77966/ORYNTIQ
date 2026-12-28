@@ -1,0 +1,197 @@
+{
+  "slug": "mlops",
+  "title": "MLOps: Running AI in Production",
+  "area": "production-safety",
+  "level": "intermediate",
+  "minutes": 55,
+  "summary": "Learn how teams run machine learning and LLM systems reliably: lifecycle, data and model versioning, experiment tracking, reproducibility, CI/CD/CT, deployment, drift monitoring, retraining and governance.",
+  "whyItMatters": [
+    "A machine learning model is only one piece of a working AI product. Real systems also need data pipelines, evaluation, packaging, deployment, monitoring and a plan for the day the data changes. MLOps is the set of habits and tools that keep all these pieces connected. It applies ideas from DevOps, such as version control, automation, testing and monitoring, to machine learning and LLM systems.",
+    "Teams without these habits run into the same failures again and again. A model cannot be reproduced because nobody recorded the data or settings. A deployment quietly gets worse because customer behavior shifted. A prompt change breaks an important answer style. Costs grow because token usage is not tracked. These problems are rarely caused by a clever algorithm; they come from the system around the model.",
+    "This lesson walks through the full lifecycle, from framing a problem to retraining a model. It covers versioning data and models, experiment tracking, model registries, reproducibility, CI/CD/CT pipelines, deployment patterns, drift detection, alerting, governance and LLMOps. It also argues for starting simple. Many teams do not need a large platform on day one; they need a few reliable practices that make their system predictable and safe to change."
+  ],
+  "simple": [
+    "**MLOps** is DevOps for machine learning. DevOps is the practice of building, testing, releasing and watching software in short, automated steps. MLOps adds two things that ordinary software rarely has: **data**, which changes constantly, and a **model**, which is a set of learned numbers that can become outdated. Modern MLOps also covers large language model systems, where prompts, evaluation scores and token costs are part of the release. The lifecycle is a loop: frame the problem, collect and prepare data, train a model, evaluate it, package it, deploy it, monitor it and retrain when needed. The arrows go backward as often as forward.",
+    "Data and models need versions, just like code. **Data versioning** records which exact dataset was used to train each model, so you can rebuild a past result or compare two datasets. A **feature store** is a shared catalog of input values, called features, such as a customer's purchases in the last 30 days. It helps training jobs and live serving compute the same feature the same way, and it makes features reusable across teams. Simple versioning practices matter more than fancy tools. A table with a dataset name, creation date, source and checksum is already a useful start.",
+    "**Experiment tracking** saves the details of every training run: the parameters, the metrics, the data version and the resulting model file. Tools such as MLflow, Weights & Biases and TensorBoard help teams compare runs and avoid repeating work. A **model registry** is the next step. It is a catalog of model versions with notes, evaluation results and approval stages such as staging or production. The registry becomes the single answer to the question 'which model is live, and who approved it?' **Reproducibility** means being able to recreate the same result later. It needs pinned software environments, often packaged in **containers**, fixed random seeds and saved configuration files. Without it, debugging a production issue is guesswork.",
+    "Automation connects the steps. **Continuous integration** (CI) runs tests whenever code or prompt files change. In ML systems those tests include data checks, unit tests for preprocessing and evaluation on a fixed test set. **Continuous delivery** (CD) packages a tested model or prompt and releases it through a safe route. **Continuous training** (CT) retrains the model automatically when new data arrives or a trigger fires. Not every team needs CT on day one, but every team needs a repeatable path from change to production and a quick way back. Deployment patterns depend on the use case. **Batch** systems score data on a schedule, **online** systems answer one request at a time, and **streaming** systems score events as they arrive. Release patterns include **shadow** (run the new model beside the old one and compare), **canary** (send a small share of traffic to the new version), **blue-green** (keep two full environments and switch traffic) and **A/B tests** (compare user outcomes between versions).",
+    "Once a model is live, monitoring is the main safety net. **Operational metrics** such as latency, error rate, uptime and cost tell you if the service is healthy. **Data drift** means live inputs differ from training inputs; for example, average order values rise sharply or a new device type appears. **Concept drift** means the relationship between inputs and the right answer changes, so the same input now needs a different prediction. **Training-serving skew** means a feature is computed differently in training and in live serving. LLM systems add their own signals: token usage, refusal rate, hallucination rate, user feedback and evaluation scores on sampled traffic. Alerts should point to a person and a runbook, not just a chart.",
+    "Retraining and release decisions need rules. Retraining can be triggered by a schedule, by a validated drift alert, by a drop in quality or by a large batch of new labeled data. A new model should pass **promotion gates** before users see it: offline evaluation, regression tests, a shadow or canary period and, for high-risk uses, human approval. **Governance** covers who can access data and models, where data came from (**lineage**) and an audit trail of what was deployed and when. For LLM products, **LLMOps** adds prompt versioning, evals in CI, guardrails and cost budgets. Start simple: log data and model versions, keep one dashboard of key metrics, add one evaluation suite and one clear retraining trigger. Add automation only when the manual steps hurt."
+  ],
+  "deep": [
+    "### Reproducibility and the model supply chain\n\nA model is the result of several inputs: training code, a data snapshot, configuration, the software environment and random seeds. **Lineage** is the record of how those inputs produced a particular model and prediction. If any link is missing, you cannot rebuild the model or explain a strange result. A practical lineage chain stores a code commit, a dataset version, a config file, a container image tag and the model artifact hash together. Content hashes work better than names such as 'final_v2', because names get reused and files change.\n\n**Containers** package code and its operating system libraries, Python packages and system tools into one image. That solves the common 'it worked on my machine' problem, but a container is not automatically reproducible: the image must be pinned by digest, the GPU driver and math libraries can still change results slightly, and some GPU operations are not deterministic. Save seeds for data splitting and training, log library versions in a lock file, and keep evaluation data fixed and versioned. Store artifacts such as model weights and tokenizers in an artifact store or registry, not only on a laptop.\n\n**Training-serving skew** is the quiet failure where the same feature has different meanings in training and serving. Examples: training computes 'days since last order' at midnight while serving computes it from a different timezone; training fills missing values with the dataset mean while serving fills them with zero; training uses a tokenizer version that differs from the serving engine. The fix is to share feature definitions and transformations, validate input schemas at both ends, and compare statistics of live feature values with training values.",
+    "### Drift, skew and why metrics lie\n\n**Data drift** means the distribution of inputs has changed. It may be harmless, such as a new customer group that behaves like existing ones, or harmful, such as a broken sensor sending zeros. **Concept drift** means the correct input-to-output relationship has changed, for example when fraudsters switch tactics or prices move in a new pattern. The difference matters because data drift can be detected from unlabeled inputs, while concept drift usually needs labels or outcomes, which may arrive late. A loan default may only be known months later, so the team relies on proxy signals in the meantime.\n\nTo detect data drift, compare live values with a saved reference window from training. Start with simple summaries: mean, median, range, missing rate and category frequencies. For numeric features, a common score is the population stability index (PSI), which compares how values are spread across bins between the two windows; a histogram comparison or a statistical test such as Kolmogorov-Smirnov also works. A score is only a trigger to look, not proof of harm. Set thresholds from your own data, segment by important groups, and watch for both gradual shifts and sudden spikes. With many features, some will cross a threshold by chance, so track the size of the change and the fraction of features affected.\n\nModel and data skew is a third check: compare the distribution of features and predictions used in training with the same values seen in live serving, for the same requests. If the live feature range looks impossible, suspect a pipeline bug before retraining. Drift alerts should include the feature name, reference statistics, live statistics, the time window and a link to a dashboard, so the person on call can decide whether to investigate, roll back or retrain.",
+    "### CI/CD/CT pipelines and promotion gates\n\nA reliable pipeline treats data, models and prompts as versioned artifacts. A typical flow starts when code, configuration or a data snapshot changes. Data validation checks schema, types, ranges, null rates and sudden distribution changes, and fails fast if bad data arrives. Training runs with the recorded config, logs metrics to experiment tracking and saves the model artifact. Evaluation runs on a fixed golden test set and compares the candidate with the current production model. Promotion gates can include a minimum score, no large regression on important slices, fairness or safety checks, and human sign-off. Only then does the candidate move to the registry and staging. For LLMs, prompts, system instructions and model versions should be versioned in the same repository as code, and a suite of evaluation cases should run on every prompt change.\n\n**Continuous training** automates the retraining step, but it should not skip the gates. Triggers include a schedule, a validated drift alert, a drop in quality, or enough new labeled data. Keep the previous production version easy to restore, and pin deployments to an exact version rather than 'latest'. Compare nested pipelines carefully: a small test suite runs on every change, a larger evaluation runs before promotion, and a full benchmark runs on a schedule.\n\nLLM outputs are non-deterministic, so tests need tolerance. A single exact-match check will be flaky. Use task-specific graders, rubric-based checks, multiple samples or a judge model, and validate the judge itself against human labels. Store evaluation results over time so you can see whether quality is drifting across releases.",
+    "### Deployment patterns and incident response\n\nChoose the deployment pattern from the product need. **Batch** inference suits reports, weekly churn scores and bulk document processing where delayed answers are fine. **Online** inference handles one request at a time for user-facing features such as chat or checkout fraud checks. **Streaming** inference scores events as they flow through a queue, such as detecting abuse in a live session. Each pattern has different needs for latency, retries and monitoring. Release patterns limit risk: in a **shadow** deployment the new model sees copied live traffic and its outputs are logged for comparison; in a **canary** deployment a small percentage of users get the new model while metrics are compared; **blue-green** keeps two full environments and moves traffic at the router; **A/B tests** randomize users to measure business outcomes. Always know how to roll back and keep the previous artifact ready.\n\nAlerts should focus on symptoms users feel, such as error rate, latency percentiles, failed evaluations or a drop in a key quality metric. Alerting on every server statistic creates noise and teaches the team to ignore pages. Use clear severity levels, thresholds and time windows, and attach a runbook to each alert with first checks, mitigation steps and an escalation path. A **runbook** is a short document that tells the on-call person what to do when an alert fires. An incident process includes someone in charge, a shared timeline, frequent updates and a blameless review after the event that produces concrete follow-up actions. For model problems, a kill switch that disables the model, falls back to rules or restores the previous version is often more useful than waiting for a fix.",
+    "### Governance, LLMOps and right-sizing\n\n**Governance** means knowing what data and models you have, who may use or change them, and what happened in the past. Lineage connects a prediction or model version back to its data and code. Audit logs record deployments, approvals, access and prompt or model changes. Access controls limit who can read sensitive data or promote a model. Retention rules say how long inputs, outputs and logs are kept, and privacy reviews check that personal data is handled lawfully. Model documentation describes intended use, known limits, evaluation results and owners. These practices matter most in high-risk areas such as credit, health and employment, but every team benefits from basic records.\n\n**LLMOps** applies these ideas to LLM applications. Pin model versions and prompt versions, store prompts in version control, and run evaluations in CI before a prompt change reaches users. Add guardrails for unsafe inputs and outputs, tool permissions and rate limits. Track token usage and set cost budgets per environment and tenant, with alerts before limits are hit. Collect user feedback and periodically review sampled conversations, while respecting privacy. Monitor refusal and hallucination rates using a mix of automated checks and human review; neither signal is perfect, so report uncertainty.\n\nFinally, right-size the tooling. A small team with one model can start with a Git repository, a versioned data folder, a simple experiment log, one evaluation script, a container and a dashboard. Add a feature store, pipeline orchestrator or automated retraining when repeated manual pain proves the need. A useful maturity path runs from manual and documented, to repeatable scripts, to automated pipelines with gates. MLOps is there to reduce risk and make change faster; a large platform that nobody understands adds risk instead."
+  ],
+  "workedExample": {
+    "title": "Detect drift on a numeric feature",
+    "scenario": "A store predicts demand from an `order_amount` feature. Training data came from last month and has a typical mean near 22 with values between 19 and 25. Today's live data includes a few unusually large orders. Compare the training and live means, compute the share of live values outside the training range, and print a simple drift alert using thresholds of 10 percent mean shift and 5 percent out-of-range rate.",
+    "steps": [
+      "Compute the training mean, minimum and maximum, then compute the live mean.",
+      "Compute the mean shift as (live mean minus training mean) divided by training mean, and format it as a percentage.",
+      "Mark every live value below the training minimum or above the training maximum as out of range, then divide by the number of live values.",
+      "Trigger an alert if the absolute mean shift is greater than 10 percent or the out-of-range rate is greater than 5 percent.",
+      "Read the printed values and decide what to investigate before changing the model."
+    ],
+    "code": {
+      "language": "python",
+      "content": "training = [20, 22, 21, 19, 23, 25, 24, 20, 22, 21]\nlive = [24, 25, 26, 23, 25, 27, 24, 26, 25, 24, 25, 90]\n\ntrain_mean = sum(training) / len(training)\nlive_mean = sum(live) / len(live)\ntrain_min, train_max = min(training), max(training)\n\nout_of_range = [x for x in live if x < train_min or x > train_max]\nout_of_range_rate = len(out_of_range) / len(live)\nmean_shift = (live_mean - train_mean) / train_mean\n\nprint(f\"training mean: {train_mean:.2f}, range: {train_min} to {train_max}\")\nprint(f\"live mean: {live_mean:.2f}, mean shift: {mean_shift:.1%}\")\nprint(f\"out of range: {len(out_of_range)} of {len(live)} ({out_of_range_rate:.1%})\")\nprint(f\"out of range values: {out_of_range}\")\n\nif abs(mean_shift) > 0.10 or out_of_range_rate > 0.05:\n    print(\"ALERT: data drift detected, review the data pipeline\")\nelse:\n    print(\"OK: live data looks close to training data\")"
+    },
+    "result": "The script prints: training mean 21.70 with range 19 to 25; live mean 30.33 with a mean shift of 39.8 percent; 4 of 12 live values out of range (33.3 percent), namely 26, 27, 26 and 90. Both thresholds are crossed, so it prints the drift alert. The single value 90 pulls the live mean upward, and the out-of-range check catches the shift even if most values are only slightly higher. Remember that drift is a reason to investigate, not proof that model quality dropped. Maybe a business customer placed a very large order, or maybe a unit or data-entry bug appeared. A team would check the source system, review recent model error and quality metrics, and decide whether to fix the pipeline, retrain or simply watch. Thresholds like 10 percent and 5 percent are policy choices that should be tuned to each feature so the team gets useful alerts instead of constant noise."
+  },
+  "exercise": {
+    "prompt": "A delivery model uses a `delivery_minutes` feature. Training values are `[28, 30, 32, 29, 31, 33, 27, 30, 29, 31]` and today's live values are `[31, 33, 34, 30, 32, 35, 29, 33, 31, 34, 36, 38]`.\n\nPart 1: Compute the training mean and range, the live mean, and the mean shift.\nPart 2: Compute the out-of-range rate using the training minimum and maximum.\nPart 3: Alert if the absolute mean shift is greater than 10 percent OR the out-of-range rate is greater than 5 percent. Which condition fires?\nPart 4: In two or three sentences, name one extra monitoring metric and one retraining trigger you would add for this feature.",
+    "starterCode": {
+      "language": "python",
+      "content": "training = [28, 30, 32, 29, 31, 33, 27, 30, 29, 31]\nlive = [31, 33, 34, 30, 32, 35, 29, 33, 31, 34, 36, 38]\n\ntrain_mean = sum(training) / len(training)\ntrain_min, train_max = min(training), max(training)\n# TODO: compute live_mean and mean_shift\n# TODO: compute out_of_range and out_of_range_rate\n# TODO: print all values and whether to alert\n# TODO: write your Part 4 answer as comments or print text"
+    },
+    "hints": [
+      "Mean shift = (live mean minus training mean) divided by training mean. Compare abs(mean_shift) with 0.10.",
+      "A live value is out of range when it is below the training minimum or above the training maximum. With training range 27 to 33, count the values outside that interval.",
+      "The alert uses OR: either condition alone is enough. Notice that the mean shift sits right at the 10 percent boundary while the tail values are clearly outside the old range.",
+      "For Part 4, connect a signal to an action, such as watching p95 delivery time or the share of late deliveries, and retraining when a quality metric stays below target for several days."
+    ],
+    "solution": "Part 1: The training mean is 300 / 10 = 30.0 and the range is 27 to 33. The live mean is 396 / 12 = 33.0. Mean shift = (33.0 − 30.0) / 30.0 = 0.10, or +10.0 percent. The absolute shift is not greater than 10 percent, so the mean condition alone does not fire.\n\nPart 2: The live values above 33 are 34, 35, 34, 36 and 38; none are below 27. That is 5 out of 12, or 41.7 percent, well above the 5 percent threshold.\n\nPart 3: The out-of-range condition fires, so the script prints an alert. This example shows why one summary statistic is not enough: the mean moved by exactly the threshold amount, but the upper tail moved much more, which could affect late deliveries.\n\nPart 4: Example answer: track p95 delivery time and the share of deliveries over the promised limit, because those are outcomes users feel. Retrain or re-evaluate when the weekly quality score stays below the agreed target for two weeks, or when a validated drift alert is confirmed by a data owner. A good trigger has a metric, a threshold, a time window and an owner.\n\n```python\ntraining = [28, 30, 32, 29, 31, 33, 27, 30, 29, 31]\nlive = [31, 33, 34, 30, 32, 35, 29, 33, 31, 34, 36, 38]\n\ntrain_mean = sum(training) / len(training)\ntrain_min, train_max = min(training), max(training)\nlive_mean = sum(live) / len(live)\nmean_shift = (live_mean - train_mean) / train_mean\n\nout_of_range = [x for x in live if x < train_min or x > train_max]\nout_of_range_rate = len(out_of_range) / len(live)\n\nprint(f\"training mean: {train_mean:.1f}, range: {train_min} to {train_max}\")\nprint(f\"live mean: {live_mean:.1f}, mean shift: {mean_shift:.1%}\")\nprint(f\"out of range: {len(out_of_range)} of {len(live)} ({out_of_range_rate:.1%})\")\nprint(f\"out of range values: {out_of_range}\")\n\nif abs(mean_shift) > 0.10 or out_of_range_rate > 0.05:\n    print(\"ALERT: data drift detected\")\nelse:\n    print(\"OK: no alert\")\n# training mean: 30.0, range: 27 to 33\n# live mean: 33.0, mean shift: 10.0%\n# out of range: 5 of 12 (41.7%)\n# out of range values: [34, 35, 34, 36, 38]\n# ALERT: data drift detected\n```"
+  },
+  "mistakes": [
+    "Treating deployment as the finish line instead of the start of a monitoring and retraining loop.",
+    "Training models on data that cannot be reproduced because datasets, configs and seeds were not versioned.",
+    "Watching only server uptime and latency while ignoring data drift, model quality and training-serving skew.",
+    "Alerting on every small fluctuation without thresholds or runbooks, which creates noise and alert fatigue.",
+    "Retraining automatically on any drift signal without evaluation gates, so a noisy input can replace a good model.",
+    "Skipping offline evaluations and regression tests before promoting a new model or prompt version.",
+    "Logging raw prompts and customer data without retention limits, redaction or access controls."
+  ],
+  "diagram": "flowchart TD\n  A[Frame the problem] --> B[Collect and version data]\n  B --> C[Train and track experiments]\n  C --> D[Evaluate on test set]\n  D -->|not good enough| C\n  D -->|good enough| E[Package and register model]\n  E --> F[Deploy: shadow, canary or full]\n  F --> G[Monitor operations, drift and quality]\n  G -->|healthy| H[Keep serving and collect labels]\n  H --> G\n  G -->|drift or quality drop| I[Investigate and label new data]\n  I --> B",
+  "diagramCaption": "The MLOps lifecycle is a loop. Data, training, evaluation, deployment and monitoring feed each other, and drift or quality drops send the team back to data preparation.",
+  "visualSteps": [
+    {
+      "title": "The lifecycle is a loop",
+      "description": "A model moves from problem framing through data, training, evaluation and deployment. Monitoring closes the loop by sending drift and quality signals back to data collection and retraining.",
+      "diagram": "flowchart LR\n  A[Frame problem] --> B[Prepare and version data]\n  B --> C[Train and evaluate model]\n  C --> D[Package and deploy]\n  D --> E[Monitor in production]\n  E -->|drift or quality drop| F[Retrain with new data]\n  F --> B"
+    },
+    {
+      "title": "From change to safe release",
+      "description": "A change to code, prompts, data or configuration passes through CI tests and evals before it can be registered. It then reaches users through a shadow or canary step, with rollback available if metrics worsen.",
+      "diagram": "flowchart TD\n  A[Code, prompt, data or config change] --> B[CI: tests and evaluations]\n  B -->|fail| C[Block release and notify author]\n  B -->|pass| D[Register candidate version]\n  D --> E[Shadow or canary rollout]\n  E -->|metrics and quality ok| F[Full rollout]\n  E -->|problem detected| G[Roll back to previous version]"
+    },
+    {
+      "title": "Three failure modes to monitor",
+      "description": "Data drift changes the inputs, concept drift changes the link between inputs and correct answers, and training-serving skew means the same feature is computed differently in the two pipelines.",
+      "diagram": "flowchart TD\n  A[Compare training and live behavior] --> B{What changed?}\n  B -->|Input distribution moved| C[Data drift: live inputs differ from training inputs]\n  B -->|Input to answer link changed| D[Concept drift: same input now needs a different answer]\n  B -->|Feature computed differently| E[Training-serving skew: pipeline mismatch]\n  C --> F[Investigate cause and refresh data if needed]\n  D --> F\n  E --> F"
+    }
+  ],
+  "glossary": [
+    { "term": "MLOps", "definition": "The practices and tools that apply DevOps ideas such as versioning, automation, testing and monitoring to machine learning and LLM systems." },
+    { "term": "Data versioning", "definition": "Recording exactly which dataset snapshot was used for each model so results can be rebuilt and compared later." },
+    { "term": "Feature store", "definition": "A shared catalog of input features that helps training and live serving compute the same values the same way and lets teams reuse features." },
+    { "term": "Experiment tracking", "definition": "Logging parameters, metrics, data versions and artifacts for every training run so runs can be compared and repeated." },
+    { "term": "Model registry", "definition": "A catalog of model versions with metadata, evaluation results and approval stages used to control what reaches production." },
+    { "term": "Reproducibility", "definition": "The ability to recreate the same model or result later using pinned environments, fixed seeds, saved configs and the same versioned data." },
+    { "term": "Continuous delivery", "definition": "Automatically packaging and releasing tested models, prompts or code through a safe, repeatable path to production." },
+    { "term": "Continuous training", "definition": "Automatically retraining a model when new data arrives or a trigger such as drift or a quality drop fires, while still passing promotion gates." },
+    { "term": "Data drift", "definition": "A change in the distribution of live inputs compared with the data the model was trained on." },
+    { "term": "Concept drift", "definition": "A change in the true relationship between inputs and the correct output, so the same input now calls for a different answer." },
+    { "term": "Training-serving skew", "definition": "When a feature or input is computed differently in the training pipeline and in live serving, so the live values do not match what the model learned from." },
+    { "term": "Canary release", "definition": "Sending a small share of live traffic to a new version while comparing metrics and quality before increasing the share." },
+    { "term": "LLMOps", "definition": "MLOps practices specialized for large language model products, including prompt and model versioning, evals, guardrails and token cost budgets." },
+    { "term": "Lineage", "definition": "The recorded path connecting data, code, configuration and model versions to a model artifact or a prediction, used for debugging and audits." }
+  ],
+  "resources": [
+    { "title": "Google Cloud: MLOps: Continuous delivery and automation pipelines in machine learning", "url": "https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning", "type": "docs", "note": "A clear architecture guide that explains MLOps maturity levels, CI/CD/CT pipelines and how to automate model delivery." },
+    { "title": "MLflow Documentation", "url": "https://mlflow.org/docs/latest/", "type": "docs", "note": "Official documentation for an open-source platform covering experiment tracking, model registry and deployment workflows." },
+    { "title": "DVC Documentation", "url": "https://dvc.org/doc", "type": "docs", "note": "Guides to data and model versioning with Git-like commands, useful for making datasets and experiments reproducible." },
+    { "title": "Hidden Technical Debt in Machine Learning Systems", "url": "https://papers.nips.cc/paper_files/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html", "type": "paper", "note": "The classic paper on why ML systems accumulate hidden maintenance costs in data, configuration and glue code." },
+    { "title": "Evidently AI Documentation", "url": "https://docs.evidentlyai.com/", "type": "docs", "note": "Documentation for an open-source library that produces data drift, model quality and monitoring reports with simple Python code." },
+    { "title": "Rules of Machine Learning: Best Practices for ML Engineering", "url": "https://developers.google.com/machine-learning/guides/rules-of-ml", "type": "article", "note": "A practical list of lessons that favors simple baselines, careful monitoring and avoiding premature complexity." }
+  ],
+  "prerequisites": ["inference-deployment", "evaluation"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is MLOps?",
+      "choices": ["A library for training large models", "A replacement for cloud hosting", "DevOps ideas such as automation, versioning and monitoring applied to ML and LLM systems", "A way to label datasets automatically"],
+      "answer": 2,
+      "explanation": "MLOps applies DevOps principles to machine learning and LLM systems, adding data and model versioning, evaluation and monitoring across the whole lifecycle."
+    },
+    {
+      "id": "q2",
+      "question": "What does a feature store help with?",
+      "choices": ["Keeping reusable input features consistent between training and live serving", "Storing model weights for deployment", "Running unit tests on prompt files", "Deleting old training data automatically"],
+      "answer": 0,
+      "explanation": "A feature store is a shared catalog of feature definitions and values. It reduces training-serving skew and lets teams reuse the same features in different models."
+    },
+    {
+      "id": "q3",
+      "question": "What is the purpose of experiment tracking?",
+      "choices": ["To increase GPU memory", "To replace version control for code", "To serve model predictions to users", "To record parameters, metrics and artifacts from each training run so runs can be compared"],
+      "answer": 3,
+      "explanation": "Experiment tracking saves the details of every run, including settings, metrics, data version and artifacts, which makes results easy to compare and reproduce."
+    },
+    {
+      "id": "q4",
+      "question": "What is a model registry?",
+      "choices": ["A list of users allowed to call the API", "A catalog of model versions with metadata and approval stages used when promoting a model to production", "A database of raw training rows", "A dashboard that only shows server uptime"],
+      "answer": 1,
+      "explanation": "A model registry stores candidate and production versions with evaluation results and approval information, giving one clear answer to which model is live."
+    },
+    {
+      "id": "q5",
+      "question": "What is data drift?",
+      "choices": ["The model weights change during serving", "The labels are stored in the wrong folder", "The distribution of live inputs shifts away from the training inputs", "The server clock changes timezone"],
+      "answer": 2,
+      "explanation": "Data drift compares live input values with the training distribution. It can be a harmless change or a sign of a pipeline bug or real-world shift."
+    },
+    {
+      "id": "q6",
+      "question": "What is concept drift?",
+      "choices": ["The relationship between inputs and the correct output changes over time", "The input columns are renamed", "The test set is too small", "The model is quantized to save memory"],
+      "answer": 0,
+      "explanation": "Concept drift means the target relationship itself changes, so inputs that used to map to one answer now need a different answer. Detecting it usually needs outcome labels."
+    },
+    {
+      "id": "q7",
+      "question": "What is training-serving skew?",
+      "choices": ["Serving uses a faster GPU than training", "Training uses more data than serving", "The model is trained and served in different countries", "Features are computed differently in training and live serving, so live inputs do not match what the model learned from"],
+      "answer": 3,
+      "explanation": "Training-serving skew is a mismatch between the feature pipeline used in training and the one used at prediction time, such as different timezones, fill values or tokenizers."
+    },
+    {
+      "id": "q8",
+      "question": "What happens in a shadow deployment?",
+      "choices": ["The old model is replaced for all users at once", "Live traffic is sent to the new model and its outputs are logged without being shown to users", "A copy of the model is trained on shadow data", "The model runs only at night"],
+      "answer": 1,
+      "explanation": "A shadow deployment mirrors real requests to the new version and records its outputs for comparison. Users still receive answers from the current model."
+    },
+    {
+      "id": "q9",
+      "question": "What is a canary release?",
+      "choices": ["Retraining the model every week", "Deleting the old model as soon as the new one is deployed", "Sending a small share of live traffic to the new version while watching metrics, then increasing the share if it looks safe", "Testing on a local laptop before deployment"],
+      "answer": 2,
+      "explanation": "A canary release limits exposure by giving the new version only a small slice of traffic first, then expanding only when latency, errors and quality look acceptable."
+    },
+    {
+      "id": "q10",
+      "question": "Which is a good retraining trigger?",
+      "choices": ["A sustained drop in a quality metric or a validated drift alert after investigation", "A random value on a weather dashboard", "Every time a single live value is out of range", "When a developer wants to try a new library"],
+      "answer": 0,
+      "explanation": "A useful trigger is tied to quality or a confirmed data change and has a threshold, time window and owner. Single outliers and moods are noisy reasons to retrain."
+    },
+    {
+      "id": "q11",
+      "question": "Which set is most specific to monitoring an LLM system?",
+      "choices": ["CPU fan speed and disk size only", "Token usage and cost per request, refusal rate and evaluation scores on sampled traffic", "Number of database tables and index size", "The color of the status page"],
+      "answer": 1,
+      "explanation": "LLM monitoring adds token usage, cost, refusal and hallucination signals, user feedback and sampled evaluation scores on top of normal service metrics."
+    },
+    {
+      "id": "q12",
+      "question": "How should prompt changes be handled before release?",
+      "choices": ["Prompts cannot be versioned, so release them directly", "Prompts only need spelling checks, not evaluations", "Prompt changes need no review because the model is unchanged", "Store prompts as versioned files and run evaluation suites on changes before release"],
+      "answer": 3,
+      "explanation": "A prompt is part of the product logic. Versioning prompts and running evals in CI catches regressions before users see them, even when the underlying model has not changed."
+    }
+  ]
+}

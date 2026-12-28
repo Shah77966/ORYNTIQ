@@ -1,0 +1,198 @@
+{
+  "slug": "vlms",
+  "title": "Vision-Language Models (VLMs)",
+  "area": "vision-generative",
+  "level": "intermediate",
+  "minutes": 55,
+  "summary": "Learn how models understand images and text together: CLIP and contrastive learning, cosine similarity, zero-shot classification, captioning, visual question answering, and LLaVA-style multimodal chat.",
+  "whyItMatters": [
+    "A picture is worth a thousand words, but computers cannot read either without help. Vision-language models, or VLMs, connect the two. They can describe a photo, answer a question about a chart, read a receipt, find a product in a video frame, or help a robot follow a spoken instruction. This lesson shows how these systems combine an image encoder with a language model, and why the same basic idea powers tools from photo search to chat assistants that can see.",
+    "VLMs also matter because they sit at the centre of where AI is heading. Chat models increasingly accept images, documents and screenshots. Understanding how images become numbers that a language model can read helps you reason about what these systems can and cannot do, where they fail, and how to check their output before trusting it.",
+    "The key building blocks are elegant. Contrastive learning teaches an image encoder and a text encoder to place matching pictures and captions near each other in one shared space. Cosine similarity then measures closeness, which turns into zero-shot classification without any new training. Later multimodal chat models add a small projection layer between a vision encoder and a language model. Knowing these pieces gives you a practical map of a fast-moving area."
+  ],
+  "simple": [
+    "A **vision-language model** is a system that takes both images and text and produces text. A plain image classifier picks one label from a fixed list. A VLM is more flexible: you can ask a question in plain language, such as how many red cars are parked, or what this receipt says. The model reads the pixels of the image and the words of the prompt together and writes an answer. Common jobs include describing images, answering visual questions, comparing an image with text, and chatting about a photo.",
+    "Computers work with numbers, so both pictures and words must become vectors. A **vector** is a list of numbers, and an **embedding** is a vector that places an item in a space where similar meanings sit close together. A **vision encoder** turns an image into one vector, and a text encoder turns a caption into another vector of the same length. If they are trained together, a photo of a dog and the caption a photo of a dog land near each other, while a photo of a car lands far away. **Cosine similarity** measures closeness by the angle between two vectors and ignores their length.",
+    "**CLIP** is a famous model trained with **contrastive learning**. Its training data is made of image-text pairs collected from the web, such as photos and their captions. In each training batch, the image encoder and text encoder compute a similarity score for every image and every caption. The correct pair should have a high score, and all the other pairs should have low scores. The loss function pushes the numbers in that direction. After training, CLIP can do **zero-shot classification**: to sort photos into labels like dog, cat or car, write a **prompt template** such as a photo of a {} for each label, compare the image embedding with every label text, and pick the highest score. No new labelled images are needed.",
+    "**Image captioning** takes one image and writes a sentence that describes it. Early systems used a CNN to encode the image and a recurrent network to write words one at a time. Modern systems use transformer decoders that look at the image features while writing, a mechanism called **cross-attention**. **Visual question answering**, or VQA, takes an image and a question and returns an answer, often a short word or phrase. Captioning and VQA are both generation tasks: the model produces text token by token, so it can sound confident even when it invents details.",
+    "A modern multimodal chat model such as the LLaVA family combines a vision encoder with a ready-made language model. The image goes through the vision encoder and becomes a list of feature vectors. A small **projection layer** maps those vectors into the language model's input space, so the image looks like a handful of extra tokens to the model. The language model then reads the visual tokens and the user's text tokens together and writes its reply. Training usually happens in two stages: first learn the projection on image-text pairs, then train on question and answer examples. Most of the heavy reasoning is done by the language part.",
+    "VLMs are already useful in many areas. They can draft **alt text** descriptions for websites so that blind and low-vision users can understand images. They can read **documents** and receipts, including **optical character recognition** or OCR, where text in an image becomes editable text, and then answer questions about tables and forms. They can help with **content moderation** by flagging an image and explaining the reason. In robotics, they connect what a camera sees with spoken instructions, such as pick up the blue cup. They are not perfect: they can hallucinate details, miscount objects and misread small or rotated text, so humans should review important results."
+  ],
+  "deep": [
+    "### CLIP and contrastive learning in detail\n\nCLIP has two encoders. The image encoder is a CNN or a Vision Transformer that turns a picture into one vector. The text encoder is a transformer that turns a caption into a vector of the same size. Each vector is scaled to length 1, and similarity is the dot product, which then equals cosine similarity: `cos(u, v) = (u · v) / (||u|| * ||v||)`. For a batch of N image-text pairs, the model builds an N by N table of similarities. The N pairs on the diagonal are correct matches; the rest are wrong pairs. A cross-entropy loss trains the model to make the diagonal high and the off-diagonal values low in both directions. A learned temperature value scales the similarities before softmax and controls how sharply the model separates matches.\n\nFor zero-shot classification, each class name becomes text through a prompt template. Instead of comparing an image directly with the word dog, CLIP compares it with the sentence a photo of a dog, which is closer to the caption style seen during training. The class whose text embedding has the highest similarity to the image is the prediction. Averaging several prompt templates can improve results a little. CLIP is strong at recognizing many everyday concepts and at image search, but its captions come from noisy web text, so it inherits human biases and struggles with fine details such as counting, small text or unusual viewpoints.",
+    "### Image captioning and VQA\n\nA captioning model is an encoder-decoder. The encoder turns the image into a set of feature vectors. The decoder is a language model that writes a start token, then predicts the next word from the image features and the words so far, until it writes an end token. During training, it sees the true previous words, a trick called teacher forcing. During use, it feeds its own predictions back in, or searches over several candidate sentences with beam search. Because the decoder is trained on human captions, it learns typical phrasing and tends to mention the most salient objects, but it can also describe things that are not there when the language model's expectations overrule weak visual evidence.\n\nCaptioning quality is often measured with metrics such as BLEU, which checks overlapping word sequences, CIDEr, which weighs words that are distinctive for the image, and CLIPScore, which compares the generated caption with the image using CLIP embeddings. These scores are useful for automatic comparisons but do not fully capture truth or helpfulness, so human review still matters.\n\nVQA models answer a question about an image. Early datasets had many yes or no and short-answer questions, so accuracy was a simple measure. Later datasets such as GQA emphasize compositional questions about relations and counting. A good VQA model must ground words like left, behind and holding in the actual pixels, which is harder than recognizing a single object.",
+    "### How multimodal chat models are built\n\nThe LLaVA-style recipe is simple to describe. A vision encoder, usually a pretrained ViT, turns the image into patch features. A projection layer, often a small two-layer network, maps each feature into the language model's embedding size. The projected vectors are inserted into the language model's input sequence next to the text tokens. The language model, usually a decoder-only transformer, is trained to predict the next text token given both image and text tokens. Because the vision encoder is pretrained and frozen, most of the compute goes into training the projection and adapting the language model.\n\nTraining happens in stages. First, the projection is trained on image-caption pairs so the language model learns to read the projected image. Next, the model is tuned on instruction examples: an image plus a question and a desired answer, sometimes with multi-turn conversation. This is called instruction tuning. Other designs connect modalities differently. Some use cross-attention layers so the text model can attend to image features at selected layers, and some compress the image into a small fixed set of query tokens with a module such as a Q-Former before passing them to the language model.\n\nImage tokens cost context space. A high-resolution image can produce hundreds or thousands of visual tokens, which raises compute and can crowd out text. Many systems resize the image, split it into crops, or use pooling to keep the token count manageable. This trade between detail and cost explains why small text or tiny objects are often missed.",
+    "### Practical use cases\n\nFor accessibility, a VLM can propose alt text for images on a website. Good alt text describes what matters for the page's purpose, not every pixel, so a human editor should check tone, length and accuracy, especially for charts, medical images or photos of people. For document understanding, VLMs read invoices, receipts, forms, screenshots and slides. OCR extracts characters, while the model combines that text with layout to answer questions like what is the total on this receipt. Accuracy is highest when OCR is reliable and the model is asked to cite the part of the document it used.\n\nIn content moderation, a model can label an image, explain which policy it may break and route uncertain cases to a person. False positives and cultural context make full automation risky. In robotics, a VLM can connect a phrase like the red block next to the sink to a region of a camera view, which helps a planner or grasping system decide where to act. Other uses include product search from a photo, education and accessibility tools, scientific figure reading and visual assistants for field work. Images often contain personal data, so privacy, consent and clear data handling rules are part of every deployment.",
+    "### Limitations\n\nVLMs do not see like people, and they do not always read the pixels they claim to describe. **Hallucination** happens when the language model produces a fluent detail, such as a brand name or a person's action, that is not supported by the image. Language priors are strong: if most photos of kitchens have a kettle, the model may mention a kettle even when it is absent. Counting and spatial reasoning are weak spots because small patches and pooled features blur exact positions and quantities. Questions about left versus right, above versus below, or how far apart two objects are can be answered poorly.\n\nResolution matters. Images are resized or split into patches, so tiny text, distant faces and fine patterns may disappear before the language model sees them. Bias from web data and captions is another problem: models may associate jobs or roles with gender, make wrong assumptions about skin tone or culture, or misread non-English documents. Performance can also depend heavily on prompt wording, and the model's factual knowledge is limited by its training data and cutoff. Finally, text printed inside an image can act like prompt injection, so systems that read web images or documents should treat embedded instructions as untrusted.",
+    "### Evaluation ideas\n\nEvaluate a VLM on tasks that match your use. For visual question answering, report accuracy on a held-out set and split results by question type, such as counting, colour, spatial relations and reading text. Standard benchmarks include VQAv2 for general questions and GQA for compositional questions. For hallucination, probing benchmarks such as POPE ask yes or no questions about objects that are present and objects that are not. A model that says yes too often is guessing from language priors. For image-text retrieval, use Recall at K: the share of queries where the correct match appears in the top K results. For captioning, combine automatic scores such as CIDEr and CLIPScore with a small human or model-based preference review.\n\nHead-to-head human review on your own examples reveals practical problems that benchmarks miss. Perturbation tests are cheap and useful: paraphrase the question, crop the image, rotate it, add blur or swap one object, and check whether the answer changes sensibly. Test bias slices for different people, languages and image qualities, and measure calibration when the model is asked to express confidence. Keep a fixed evaluation set and log model versions so improvements are real. No single score proves a VLM is ready; the right evaluation checks accuracy, honesty about uncertainty and safety for the specific use case."
+  ],
+  "workedExample": {
+    "title": "Match an image to captions with cosine similarity",
+    "scenario": "Suppose a tiny CLIP-style model has already turned a photo and three candidate captions into vectors of length 3. The image vector is `[0.9, 0.1, 0.4]`. The caption vectors are `[0.8, 0.2, 0.3]` for a photo of a dog, `[0.1, 0.9, 0.1]` for a photo of a cat and `[-0.3, 0.2, 0.9]` for a photo of a car. You will compute cosine similarity for each caption, pick the best match, and turn the scores into softmax probabilities.",
+    "steps": [
+      "Write a function that takes two vectors and computes their dot product and the length, or norm, of each vector.",
+      "Divide the dot product by the product of the two lengths to get cosine similarity, which lies between -1 and 1.",
+      "Compute the similarity of the image with all three caption vectors and print each score to three decimals.",
+      "Choose the caption with the highest similarity as the prediction.",
+      "Scale the similarities by a temperature value such as 10 and apply softmax to see how confident the match is."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    norm_a = math.sqrt(sum(x * x for x in a))\n    norm_b = math.sqrt(sum(y * y for y in b))\n    return dot / (norm_a * norm_b)\n\ndef softmax(values, temperature=1.0):\n    scaled = [v * temperature for v in values]\n    top = max(scaled)\n    exps = [math.exp(v - top) for v in scaled]\n    total = sum(exps)\n    return [e / total for e in exps]\n\nimage = [0.9, 0.1, 0.4]\ncaptions = {\n    'a photo of a dog': [0.8, 0.2, 0.3],\n    'a photo of a cat': [0.1, 0.9, 0.1],\n    'a photo of a car': [-0.3, 0.2, 0.9],\n}\n\nnames = list(captions)\nscores = [cosine(image, captions[name]) for name in names]\nfor name, score in zip(names, scores):\n    print(f'{name}: {score:.3f}')\n\nprint('best match:', names[scores.index(max(scores))])\nprobs = softmax(scores, temperature=10)\nprint('probabilities:', [round(p, 3) for p in probs])"
+    },
+    "result": "The similarities are 0.990 for the dog caption, 0.244 for the cat caption and 0.115 for the car caption. The dog caption wins by a wide margin, so this image would be labelled as a dog. With a temperature of 10, the softmax probabilities round to `[0.999, 0.001, 0.0]`, so the model is almost certain. Real CLIP models use vectors with hundreds of dimensions and a learned temperature, but the logic is identical: normalize, take dot products, run softmax when you need probabilities, and pick the highest score. Notice that cosine similarity compares direction, not length; a longer vector does not automatically get a higher score. Also remember that a confident score means the vectors are close, not that the caption is guaranteed to be true."
+  },
+  "exercise": {
+    "prompt": "Two image embeddings are given below, along with two caption embeddings from the same CLIP-style space. Complete the `cosine` function, build the 2 by 2 table of cosine similarities, and print the best matching caption for each image.\n\nImage A: `[0.6, 0.8, 0.0]`\nImage B: `[0.0, 0.6, 0.8]`\nCaption 1: `[0.8, 0.6, 0.0]`\nCaption 2: `[0.0, 0.8, 0.6]`",
+    "starterCode": {
+      "language": "python",
+      "content": "import math\n\ndef cosine(a, b):\n    # TODO: compute the dot product\n    dot = ...\n    # TODO: compute both vector lengths\n    norm_a = ...\n    norm_b = ...\n    return dot / (norm_a * norm_b)\n\nimages = {'A': [0.6, 0.8, 0.0], 'B': [0.0, 0.6, 0.8]}\ncaptions = {'Cap 1': [0.8, 0.6, 0.0], 'Cap 2': [0.0, 0.8, 0.6]}\n\nfor image_name, image_vec in images.items():\n    scores = {}\n    for caption_name, caption_vec in captions.items():\n        scores[caption_name] = ...  # TODO: call cosine\n    best = max(scores, key=scores.get)\n    print(image_name, {k: round(v, 2) for k, v in scores.items()}, '->', best)"
+    },
+    "hints": [
+      "The dot product multiplies matching positions and adds them: for [a1, a2, a3] and [b1, b2, b3] it is a1*b1 + a2*b2 + a3*b3.",
+      "The length of a vector is the square root of the sum of its squared values, using math.sqrt.",
+      "All four vectors in this exercise already have length 1, so the cosine similarity is just the dot product.",
+      "Image A should score 0.96 with Caption 1 and 0.64 with Caption 2, while Image B should score 0.36 with Caption 1 and 0.96 with Caption 2."
+    ],
+    "solution": "The dot product for Image A and Caption 1 is `0.6*0.8 + 0.8*0.6 + 0*0 = 0.48 + 0.48 = 0.96`. Because both vectors have length 1, the cosine similarity is also 0.96. Image A with Caption 2 gives `0.6*0 + 0.8*0.8 + 0*0.6 = 0.64`. Image B with Caption 1 gives `0.0*0.8 + 0.6*0.6 + 0.8*0.0 = 0.36`. Image B with Caption 2 gives `0.0*0.0 + 0.6*0.8 + 0.8*0.6 = 0.48 + 0.48 = 0.96`. So the similarity table is Image A: 0.96 and 0.64; Image B: 0.36 and 0.96. Therefore Image A matches Caption 1 and Image B matches Caption 2. The highest score is the model's best guess, and in a real system the scores would first be turned into probabilities with a softmax.\n\nSolution code:\n\n```python\nimport math\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    norm_a = math.sqrt(sum(x * x for x in a))\n    norm_b = math.sqrt(sum(y * y for y in b))\n    return dot / (norm_a * norm_b)\n\nimages = {'A': [0.6, 0.8, 0.0], 'B': [0.0, 0.6, 0.8]}\ncaptions = {'Cap 1': [0.8, 0.6, 0.0], 'Cap 2': [0.0, 0.8, 0.6]}\n\nfor image_name, image_vec in images.items():\n    scores = {name: cosine(image_vec, vec) for name, vec in captions.items()}\n    best = max(scores, key=scores.get)\n    print(image_name, {k: round(v, 2) for k, v in scores.items()}, '->', best)\n# A {'Cap 1': 0.96, 'Cap 2': 0.64} -> Cap 1\n# B {'Cap 1': 0.36, 'Cap 2': 0.96} -> Cap 2\n```"
+  },
+  "mistakes": [
+    "Forgetting to normalize vectors before comparing them with a dot product. Cosine similarity divides by both vector lengths so that long vectors are not favoured.",
+    "Assuming CLIP understands fine details like small text or exact counts. Its web captions rarely teach those skills well, so it often misses them.",
+    "Treating a VLM's fluent caption as ground truth. Language priors can make the model invent objects or actions that are not in the image.",
+    "Comparing an image directly with a single class word in zero-shot classification. Using a prompt template like a photo of a dog matches the caption style seen in training.",
+    "Ignoring image resolution and token cost. Large or very wide images produce many visual tokens, raising compute and possibly losing detail after resizing.",
+    "Evaluating only on the training domain. Test on your own documents, photos, languages and image qualities, including low-resolution and rotated inputs.",
+    "Trusting instructions written inside images or documents. Text in a picture can act as a prompt injection and should be treated as untrusted content."
+  ],
+  "diagram": "flowchart TD\n  A[Image and text caption pairs] --> B[Image encoder]\n  A --> C[Text encoder]\n  B --> D[Image embeddings]\n  C --> E[Text embeddings]\n  D --> F[Cosine similarity table]\n  E --> F\n  F --> G[Contrastive loss pushes matches together]\n  F --> H[Zero shot classification at use time]",
+  "diagramCaption": "CLIP trains an image encoder and a text encoder so matching image-text pairs have high cosine similarity, which enables zero-shot classification and retrieval.",
+  "visualSteps": [
+    {
+      "title": "One shared space for images and text",
+      "description": "An image encoder and a text encoder map pictures and captions into vectors of the same length. Matching pairs end up pointing in similar directions so that cosine similarity is high.",
+      "diagram": "flowchart LR\n  A[Photo of a dog] --> B[Image encoder]\n  B --> C[Image vector]\n  D[Caption: a photo of a dog] --> E[Text encoder]\n  E --> F[Text vector]\n  C --> G[Compare with cosine similarity]\n  F --> G"
+    },
+    {
+      "title": "Zero-shot classification with prompts",
+      "description": "Turn each class name into a sentence using a prompt template, encode every sentence, and pick the class whose text vector is closest to the image vector.",
+      "diagram": "flowchart TD\n  A[Image vector] --> D[Compare with each label text]\n  B[Prompt: a photo of a dog] --> C[Text vector]\n  E[Prompt: a photo of a cat] --> C2[Text vector]\n  F[Prompt: a photo of a car] --> C3[Text vector]\n  C --> D\n  C2 --> D\n  C3 --> D\n  D --> G[Pick the highest similarity]"
+    },
+    {
+      "title": "LLaVA style multimodal chat",
+      "description": "The vision encoder turns the image into features, the projection layer maps them into the language model's space, and the language model answers using both image tokens and text tokens.",
+      "diagram": "flowchart LR\n  A[Image] --> B[Vision encoder]\n  B --> C[Projection layer]\n  C --> D[Visual tokens]\n  E[User question] --> F[Text tokens]\n  D --> G[Language model]\n  F --> G\n  G --> H[Text answer]"
+    }
+  ],
+  "glossary": [
+    { "term": "Vision-language model", "definition": "A model that takes an image and text as input and produces text, such as a caption, an answer or a chat reply." },
+    { "term": "Embedding", "definition": "A vector of numbers that represents an item such as an image, word or sentence so similar items sit close in the vector space." },
+    { "term": "Cosine similarity", "definition": "A measure of how closely two vectors point in the same direction, equal to their dot product divided by the product of their lengths." },
+    { "term": "Contrastive learning", "definition": "A training method that pulls matching examples together and pushes mismatched examples apart in embedding space." },
+    { "term": "Zero-shot classification", "definition": "Classifying items into labels the model was never explicitly trained on, for example by comparing an image with text prompts for each class." },
+    { "term": "Image captioning", "definition": "The task of generating a natural language description for an image." },
+    { "term": "Visual question answering", "definition": "The task of answering a question about an image in natural language." },
+    { "term": "Vision encoder", "definition": "The part of a model that turns an image into feature vectors, often a CNN or a Vision Transformer." },
+    { "term": "Projection layer", "definition": "A small trainable layer that maps image features into the embedding size and format expected by a language model." },
+    { "term": "Multimodal model", "definition": "A model that works with more than one type of data, such as images and text together." },
+    { "term": "Hallucination", "definition": "When a model produces fluent text that is not supported by the input, such as naming an object that is not in the image." },
+    { "term": "Optical character recognition", "definition": "The process of detecting and converting text inside an image, such as a scan or photo, into editable characters." },
+    { "term": "Prompt template", "definition": "A fixed sentence pattern with a blank for a class name, such as a photo of a {}, used to turn labels into text for comparison." },
+    { "term": "Cross-attention", "definition": "An attention mechanism where a text decoder looks at image feature vectors while generating each word." }
+  ],
+  "resources": [
+    { "title": "CLIP: Learning Transferable Visual Models From Natural Language Supervision", "url": "https://arxiv.org/abs/2103.00020", "type": "paper", "note": "The original CLIP paper that explains contrastive image-text training and zero-shot classification in detail." },
+    { "title": "Hugging Face CLIP documentation", "url": "https://huggingface.co/docs/transformers/model_doc/clip", "type": "docs", "note": "Official model reference with runnable examples for image-text similarity and zero-shot image classification." },
+    { "title": "Visual Instruction Tuning (LLaVA)", "url": "https://arxiv.org/abs/2304.08485", "type": "paper", "note": "The LLaVA paper that shows how to connect a vision encoder to a language model through a simple projection." },
+    { "title": "Hugging Face LLaVA documentation", "url": "https://huggingface.co/docs/transformers/model_doc/llava", "type": "docs", "note": "Reference for using a pretrained LLaVA model for image questions and multimodal chat." },
+    { "title": "Hugging Face image captioning guide", "url": "https://huggingface.co/docs/transformers/tasks/image_captioning", "type": "tutorial", "note": "A practical walkthrough of fine-tuning an image captioning model with a vision encoder and text decoder." },
+    { "title": "TensorFlow image captioning tutorial", "url": "https://www.tensorflow.org/tutorials/text/image_captioning", "type": "tutorial", "note": "Builds an encoder-decoder captioning model step by step, showing how attention connects images and words." }
+  ],
+  "prerequisites": ["vision-models", "transformers"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Which statement best describes a vision-language model?",
+      "choices": ["A model that only sorts images into a fixed list of labels", "A model that takes images and text and produces text", "A model that generates images from random noise", "A searchable database of image keywords"],
+      "answer": 1,
+      "explanation": "A VLM accepts an image and a text prompt and returns text, such as a caption, an answer or a chat reply. It is more flexible than a fixed label classifier."
+    },
+    {
+      "id": "q2",
+      "question": "What kind of training example does CLIP learn from?",
+      "choices": ["Two images with no text", "A question and a long answer only", "A bounding box and an object label", "An image paired with its matching caption from the web"],
+      "answer": 3,
+      "explanation": "CLIP is trained on image-text pairs collected from the web. It learns to give matching image-caption pairs a high similarity and mismatched pairs a low one."
+    },
+    {
+      "id": "q3",
+      "question": "What does cosine similarity measure between two embeddings?",
+      "choices": ["How closely the vectors point in the same direction, ignoring their lengths", "The number of pixels in the image", "The number of words in the caption", "How long a model takes to train"],
+      "answer": 0,
+      "explanation": "Cosine similarity divides the dot product by the product of the vector lengths, so it depends on the angle between vectors rather than their size."
+    },
+    {
+      "id": "q4",
+      "question": "How does CLIP perform zero-shot classification?",
+      "choices": ["It retrains on a new labelled dataset for every task", "It uses a fixed list of hand-written if-then rules", "It turns each class name into a prompt, compares the image with each prompt and picks the highest score", "It counts the pixels of each colour in the image"],
+      "answer": 2,
+      "explanation": "Zero-shot classification creates a text embedding for each label using a prompt such as a photo of a dog, then chooses the label whose text embedding has the highest cosine similarity with the image."
+    },
+    {
+      "id": "q5",
+      "question": "What does contrastive learning do during CLIP training?",
+      "choices": ["It reconstructs each image pixel by pixel", "It assigns random labels to captions", "It only trains the image encoder and freezes the text encoder", "It raises similarity for matching image-text pairs and lowers it for mismatched pairs in the batch"],
+      "answer": 3,
+      "explanation": "For a batch of image-text pairs, contrastive learning treats the true pairs as positives and all other combinations as negatives, pushing matching embeddings together and others apart."
+    },
+    {
+      "id": "q6",
+      "question": "In a LLaVA-style model, what is the job of the projection layer?",
+      "choices": ["It maps image features into vectors the language model can read as tokens", "It turns the language model's answer into an image", "It stores the training dataset on disk", "It removes the need for a vision encoder"],
+      "answer": 0,
+      "explanation": "The vision encoder produces image features in its own shape and size. The projection layer maps them into the language model's embedding space so they can be inserted alongside text tokens."
+    },
+    {
+      "id": "q7",
+      "question": "What is visual question answering?",
+      "choices": ["Generating an image from a question", "Translating a caption into another language without the image", "Answering a natural language question about an image", "Drawing bounding boxes around every object"],
+      "answer": 2,
+      "explanation": "VQA takes an image and a question such as how many people are sitting and returns an answer. The model must connect the words in the question to the image content."
+    },
+    {
+      "id": "q8",
+      "question": "Which issue is a common limitation of vision-language models?",
+      "choices": ["They cannot process colour images at all", "They may invent details that are not in the image and miscount objects", "They always refuse to answer questions", "They only work when the image contains no text"],
+      "answer": 1,
+      "explanation": "VLMs can hallucinate confident details from language priors, and they often struggle with exact counting and spatial relations. Their answers should be checked when accuracy matters."
+    },
+    {
+      "id": "q9",
+      "question": "Why are image resolution and token cost a challenge for VLMs?",
+      "choices": ["Higher resolution images cannot be stored on a disk", "Images must always be converted to audio first", "Token count has no effect on compute", "More pixels become more visual tokens, using more compute and context space"],
+      "answer": 3,
+      "explanation": "A ViT splits an image into patches and produces a token per patch. A large image yields many visual tokens, which increases compute and can crowd out text in the context window."
+    },
+    {
+      "id": "q10",
+      "question": "Which use case helps accessibility by describing images for screen readers?",
+      "choices": ["Generating alt text for images on a website", "Drawing bounding boxes for self-driving cars", "Compressing image files for faster download", "Removing backgrounds from product photos"],
+      "answer": 0,
+      "explanation": "Alt text is a written description attached to an image for people who cannot see it. A VLM can draft it, and a human should review it for accuracy."
+    },
+    {
+      "id": "q11",
+      "question": "What does optical character recognition do in document understanding?",
+      "choices": ["It turns speeches into music", "It detects faces in photos", "It converts text inside an image into editable characters", "It generates images from text prompts"],
+      "answer": 2,
+      "explanation": "OCR finds and reads text in a scan or photo, turning it into characters a program can process. It is often combined with a VLM that reasons about the document layout."
+    },
+    {
+      "id": "q12",
+      "question": "Which evaluation is designed to catch hallucination in a VLM?",
+      "choices": ["Measuring the size of the training dataset in gigabytes", "Asking yes or no questions about objects that are present and objects that are not in the image", "Reporting the number of model parameters", "Checking only the loss on the training set"],
+      "answer": 1,
+      "explanation": "Hallucination probes such as POPE compare answers for present objects with answers for absent objects. A model with a bias to say yes is exposed when it confirms objects that are not there."
+    }
+  ]
+}

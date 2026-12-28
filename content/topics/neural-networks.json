@@ -1,0 +1,197 @@
+{
+  "slug": "neural-networks",
+  "title": "Neural Networks Basics",
+  "area": "deep-learning",
+  "level": "beginner",
+  "minutes": 60,
+  "summary": "Learn how a neural network turns inputs into predictions: neurons, weights, activations, forward passes, loss, gradient descent, backpropagation and how to avoid overfitting.",
+  "whyItMatters": [
+    "Neural networks are the basic building block behind modern AI. They recognize faces, transcribe speech, translate languages and power the large language models that people use every day. The word sounds mysterious, but the core idea is a small unit that multiplies numbers, adds them up and applies a simple function. Stack many of these units in layers and train them on examples, and the network can learn surprisingly rich patterns.",
+    "The main ideas are simpler than the vocabulary suggests. A network makes a guess in a forward pass, measures how wrong it was with a loss function, and then nudges its weights to do better. That loop of guess, measure and adjust is the same for a tiny school project and a giant model with billions of weights. Once you have seen one forward pass and one weight update, the bigger systems become much less magical.",
+    "This lesson also prepares you for every deep learning topic that follows. Convolutional networks, recurrent networks and transformers are all built from the same pieces: weighted sums, activations, losses and gradients. Knowing how training works, why overfitting happens and what depth adds will let you read later lessons with confidence and debug models when the loss refuses to go down."
+  ],
+  "simple": [
+    "A **neuron** is a tiny math unit. It receives some numbers as input, multiplies each one by a **weight**, adds the results, and then adds a **bias**. A weight says how important an input is; a large weight makes that input matter more. The bias is an extra number that shifts the total up or down. Finally, the neuron passes the total through an **activation function**. You can think of a neuron as a small voter that listens to several signals with different levels of trust.",
+    "Why do we need an activation function? A weighted sum is a straight-line rule. If we stack several layers of only weighted sums, the whole network collapses into one big straight-line rule. An activation adds a bend so the network can learn curves and complex shapes. **ReLU** is a popular choice: it returns the input if the input is positive and returns zero if the input is negative. **Sigmoid** squashes any number into a value between 0 and 1, which is handy when the output should look like a probability.",
+    "Neurons are arranged in **layers**. The input layer receives the raw features, such as the pixels of an image or the numbers in a table. **Hidden layers** sit in the middle and learn useful combinations of the inputs. The output layer gives the final prediction, such as a price, a yes or no answer, or a probability for each class. In a fully connected layer, every neuron receives every value from the previous layer. A **forward pass** is simply sending the inputs through the layers from left to right to compute a prediction.",
+    "After the network guesses, a **loss function** measures how wrong the guess was. For predicting a number, mean squared error is common: it averages the squared differences between predictions and true values. For classifying, cross-entropy is common: it gives a large loss when the model is confident but wrong. Training uses **gradient descent**. It finds the direction in which each weight should move to make the loss smaller, then takes a small step in that direction. The **learning rate** controls the size of each step.",
+    "**Backpropagation** is the method that makes training practical. It starts at the loss and works backward through the network, using a calculus rule called the chain rule to find how much each weight contributed to the error. The result is a gradient for every weight. The training loop is always: forward pass, compute loss, backpropagation, update weights. One full pass over the training data is often called an epoch. After many passes, the weights settle into values that make good predictions.",
+    "A model can learn the training data too well. If it memorizes the exact examples instead of the general pattern, it will do poorly on new data. This is called **overfitting**. That is why we keep a validation set that the model never trains on and watch its loss there. If validation loss starts rising while training loss keeps falling, the model is overfitting. More data, a smaller network, weight penalties, **dropout** or stopping early can all help."
+  ],
+  "deep": [
+    "### One neuron and one layer in numbers\n\nA single neuron computes `z = w1*x1 + w2*x2 + ... + wn*xn + b` and then outputs `a = f(z)`, where `f` is the activation function. The sum of products is a dot product. For example, with inputs `[2, 3]`, weights `[0.5, -1]` and bias `1`, the weighted sum is `2*0.5 + 3*(-1) + 1 = -1`. If the activation is sigmoid, the output is about 0.27.\n\nA full layer applies many neurons at once. If the input is a vector `x` and the layer has a matrix of weights `W` and a vector of biases `b`, the layer output is `f(Wx + b)`. The shape rules matter: if `x` has 3 numbers and the layer has 4 neurons, then `W` has 4 rows and 3 columns, and the output has 4 numbers. The number of weights in this layer is 4 times 3, plus 4 biases, for 16 adjustable numbers. Deep networks simply chain these layers, with the output of one becoming the input of the next.",
+    "### Activation functions and non-linearity\n\nActivation functions are what let a network represent curved, complicated relationships. **ReLU**, short for rectified linear unit, outputs `max(0, z)`. It is cheap and works well in hidden layers, but it can output very large values. **Sigmoid** outputs `1 / (1 + exp(-z))`, which is always between 0 and 1. It is useful on an output neuron for a yes-or-no probability, but it saturates for large positive or negative inputs, making gradients very small. **Tanh** is similar but outputs between -1 and 1.\n\nWithout non-linear activations, stacking layers does nothing new. Two linear layers `W2(W1 x + b1) + b2` can be rewritten as a single linear layer with weight `W2 W1` and some combined bias. The network would have the same expressive power as a straight line. Non-linearity breaks that shortcut. Each hidden layer can warp the space of inputs, so later layers see features that were not directly present in the raw data.\n\nFor the output layer, the activation depends on the task. A regression model predicting a price usually has no activation, so its output can be any number. A binary classifier uses sigmoid to output one probability. A multiclass classifier uses softmax, which turns a list of raw scores into probabilities that are all positive and add up to 1. Choosing the right output activation and matching loss is one of the most important practical details in deep learning.",
+    "### Loss, gradient descent and backpropagation\n\nThe loss function turns all the individual errors into one number that training can minimize. Mean squared error `average((prediction - target)^2)` is standard for regression. Binary cross-entropy `-(y*log(p) + (1-y)*log(1-p))` is standard when the output is a probability and the label is 0 or 1. A loss of zero would mean perfect training predictions, which usually signals overfitting.\n\nGradient descent uses the gradient of the loss with respect to every weight. For one weight, the gradient tells you how the loss would change if you nudged that weight up a tiny amount. Moving the weight in the opposite direction of its gradient lowers the loss. The update is `w_new = w - learning_rate * gradient`. If the learning rate is too small, training is painfully slow. If it is too large, the weights can bounce around and the loss may grow. Modern training uses mini-batches: small random groups of examples are processed together, gradients are averaged over the batch, and one update is made.\n\nBackpropagation is the efficient way to compute all those gradients. It starts from the loss at the output and moves backward layer by layer. At each layer, the chain rule combines the gradient from the layer above with the local derivatives to get gradients for the weights and the inputs below. A forward pass plus a backward pass gives the gradient for every weight in roughly the same time as one or two forward passes. Automatic differentiation in libraries such as PyTorch and TensorFlow records the computation and applies this backward pass for you, but the concept is exactly the chain rule applied to a stack of functions.",
+    "### Training, validation and overfitting\n\nDuring training we split data into a training set, a validation set and a test set. The training set updates the weights. The validation set is used to make choices: how many layers, how wide, how long to train, and which learning rate works. The test set is kept untouched until the end for one honest estimate of performance. Watching training loss alone is misleading, because a large network can drive training loss almost to zero by memorizing details and noise.\n\nIf both training and validation loss are high, the model is underfitting: it is too simple or has not trained long enough. If training loss is low but validation loss is much higher, the model is overfitting. Early stopping watches validation loss and stops training when it stops improving; this is simple and effective. Other tools include adding more data, reducing the number of neurons, adding a weight penalty such as weight decay, and using dropout. Dropout randomly sets some neuron outputs to zero during each training step, which forces the network to spread its learned knowledge across many neurons instead of relying on a few.\n\nScaling inputs also helps a lot. If one feature ranges from 1 to 10 and another from 1 to 1,000,000, the large one can dominate early gradients. Standardizing features to mean 0 and standard deviation 1 makes training smoother. A good habit is to plot both training and validation loss over time; the shape of those curves tells you quickly whether to train longer, change the learning rate or regularize more.",
+    "### Why depth helps\n\nDepth means stacking more hidden layers. Each layer can combine the outputs of the previous layer into slightly more complex features. In an image network, early layers might learn edges, middle layers combine edges into textures and shapes, and later layers combine shapes into objects. This hierarchy is the reason deep learning works so well on images, audio and text. Deep networks can often reach the same accuracy with far fewer parameters than a shallow network.\n\nMore depth is not automatically better. Very deep networks can be harder to optimize because gradients may grow or shrink as they pass through many layers, and they can overfit small datasets. Techniques such as careful initialization, normalizing layer inputs, residual connections that add a layer's input back to its output, and more training data make deep networks trainable. The right depth and width are practical choices that you tune with the validation set, not fixed mathematical rules.\n\nWhen people say deep learning, they mean training neural networks with several hidden layers using gradient descent and backpropagation on large amounts of data. The pieces are the same ones from this lesson: weighted sums, activation functions, a loss, and gradients. What changes at scale is the size of the network, the amount of data, and the hardware that makes the many matrix multiplications fast."
+  ],
+  "workedExample": {
+    "title": "Compute a forward pass through a tiny network",
+    "scenario": "A small network has two inputs, one hidden layer with two ReLU neurons, and one sigmoid output neuron. The input is x1=1.0 and x2=2.0. The first hidden neuron uses weights 0.5 and -0.2 and bias 0.1. The second uses weights -0.1 and 0.8 and bias 0.0. The output neuron uses weights 0.7 and -0.4 and bias 0.2. You will compute the hidden values, then the final probability.",
+    "steps": [
+      "Compute the weighted sum for each hidden neuron: multiply each input by its weight and add the bias.",
+      "Apply ReLU to both hidden sums. Any negative value becomes zero, while positive values stay unchanged.",
+      "Take the two hidden outputs and compute the weighted sum at the output neuron, again adding the bias.",
+      "Apply sigmoid to the output sum to squash it into a probability between 0 and 1.",
+      "Print each value rounded to three decimals and check that the final number looks like a probability."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import math\n\ndef relu(x):\n    return max(0.0, x)\n\ndef sigmoid(x):\n    return 1 / (1 + math.exp(-x))\n\nx1, x2 = 1.0, 2.0\n\nhidden1 = relu(0.5 * x1 + (-0.2) * x2 + 0.1)\nhidden2 = relu(-0.1 * x1 + 0.8 * x2 + 0.0)\n\noutput = sigmoid(0.7 * hidden1 + (-0.4) * hidden2 + 0.2)\n\nprint(round(hidden1, 3))  # 0.2\nprint(round(hidden2, 3))  # 1.5\nprint(round(output, 3))   # 0.435"
+    },
+    "result": "The hidden sums are 0.2 and 1.5, both positive, so ReLU leaves them as 0.2 and 1.5. The output weighted sum is `0.7*0.2 - 0.4*1.5 + 0.2 = -0.26`. Sigmoid of -0.26 is about 0.435, so the network gives class 1 a probability of 43.5% and class 0 a probability of 56.5%. If the true label were 1, the prediction would be too low. Training would compute gradients and slightly adjust the weights and biases to raise that output. Nothing in this calculation is special to computers; it is only multiply, add and apply a function, repeated layer by layer."
+  },
+  "exercise": {
+    "prompt": "Part 1: Complete the `neuron` function so it computes a weighted sum plus bias and then applies ReLU. Use it with inputs `[2.0, -1.0, 0.5]`, weights `[0.4, 0.3, -0.2]` and bias `0.1`. Then compute the squared loss `(prediction - 1.0)^2` against the target 1.0.\n\nPart 2: A one-weight model predicts `w * x`. With `w = 1.0`, `x = 3.0`, target `6.0` and learning rate `0.01`, compute the gradient of the squared loss and make one gradient descent step. Print the new weight.",
+    "starterCode": {
+      "language": "python",
+      "content": "inputs = [2.0, -1.0, 0.5]\nweights = [0.4, 0.3, -0.2]\nbias = 0.1\n\ndef neuron(inputs, weights, bias):\n    # TODO: weighted sum plus bias, then ReLU\n    ...\n\nprediction = neuron(inputs, weights, bias)\n# TODO: compute and print the squared loss against target 1.0\n\nx = 3.0\ntarget = 6.0\nw = 1.0\nlearning_rate = 0.01\n# TODO: gradient = 2 * (w * x - target) * x\n# TODO: update w and print it"
+    },
+    "hints": [
+      "The weighted sum is `sum(w * x for w, x in zip(weights, inputs)) + bias`. ReLU returns `max(0.0, value)`.",
+      "With inputs, weights and bias given, the sum is 0.5, so the ReLU output is 0.5. The squared loss is `(0.5 - 1.0) ** 2`.",
+      "For Part 2, the prediction is 3.0 and the error is prediction minus target, which is -3.0. The gradient is `2 * error * x`.",
+      "Update the weight with `w = w - learning_rate * gradient`. A negative gradient makes the weight increase."
+    ],
+    "solution": "Part 1: The weighted sum is `2.0*0.4 + (-1.0)*0.3 + 0.5*(-0.2) + 0.1 = 0.8 - 0.3 - 0.1 + 0.1 = 0.5`. ReLU keeps 0.5 because it is positive. The squared loss against target 1.0 is `(0.5 - 1.0)^2 = 0.25`.\n\nPart 2: The prediction is `1.0 * 3.0 = 3.0`. The error is `3.0 - 6.0 = -3.0`. The gradient of `(w*x - target)^2` with respect to `w` is `2 * (w*x - target) * x = 2 * (-3.0) * 3.0 = -18.0`. The update is `w = 1.0 - 0.01 * (-18.0) = 1.18`. The weight moved toward the target because the prediction was too low, which is exactly what gradient descent should do.\n\nSolution code:\n\n```python\ndef neuron(inputs, weights, bias):\n    total = sum(w * x for w, x in zip(weights, inputs)) + bias\n    return max(0.0, total)\n\nprediction = neuron(inputs, weights, bias)\nprint(prediction)                 # 0.5\nprint((prediction - 1.0) ** 2)    # 0.25\n\nx = 3.0\ntarget = 6.0\nw = 1.0\nlearning_rate = 0.01\ngradient = 2 * (w * x - target) * x\nw = w - learning_rate * gradient\nprint(w)                          # 1.18\n```"
+  },
+  "mistakes": [
+    "Stacking several linear layers without any activation function. The whole stack collapses into one linear rule and cannot learn curved patterns.",
+    "Judging the model only by training loss. A model can memorize the training set and still fail badly on new examples, so watch validation loss too.",
+    "Setting the learning rate far too high. The loss may bounce wildly or grow instead of going down; lower the learning rate and try again.",
+    "Using a very large network on a tiny dataset without regularization. More capacity makes overfitting easier, not harder.",
+    "Thinking backpropagation is a separate training algorithm. It is the method for computing gradients, which gradient descent then uses to update weights.",
+    "Forgetting to scale inputs that have very different ranges. One large feature can dominate the early gradients and slow down training.",
+    "Expecting more layers to always improve results. Depth helps only when there is enough data and the network is trained and regularized well."
+  ],
+  "diagram": "flowchart LR\n  A[Input numbers] --> B[Weights and bias]\n  B --> C[Activation function]\n  C --> D[Hidden layers]\n  D --> E[Output prediction]\n  E --> F[Loss function]\n  F --> G[Backpropagation computes gradients]\n  G --> H[Gradient descent updates weights]\n  H --> B",
+  "diagramCaption": "A neural network makes a prediction in the forward pass, measures error with a loss, then backpropagation and gradient descent update the weights.",
+  "visualSteps": [
+    {
+      "title": "Inside one neuron",
+      "description": "Each input is multiplied by its weight. The products and the bias are added, then an activation function shapes the result.",
+      "diagram": "flowchart LR\n  A[Input 1] --> C[Multiply by weight]\n  B[Input 2] --> D[Multiply by weight]\n  C --> E[Add with bias]\n  D --> E\n  E --> F[Activation function]\n  F --> G[Neuron output]"
+    },
+    {
+      "title": "Forward pass through layers",
+      "description": "Inputs enter on the left and pass through hidden layers. Each layer transforms the values until the output layer produces a prediction.",
+      "diagram": "flowchart LR\n  A[Input layer] --> B[Hidden layer 1]\n  B --> C[Hidden layer 2]\n  C --> D[Output layer]\n  D --> E[Prediction]"
+    },
+    {
+      "title": "The training loop",
+      "description": "Training repeats four steps: forward pass, loss, backpropagation and a weight update. Repeating this loop lowers the loss over time.",
+      "diagram": "flowchart LR\n  A[Forward pass] --> B[Compute loss]\n  B --> C[Backpropagation]\n  C --> D[Update weights]\n  D --> A"
+    }
+  ],
+  "glossary": [
+    { "term": "Neuron", "definition": "A small unit that multiplies its inputs by weights, adds a bias, and passes the result through an activation function." },
+    { "term": "Weight", "definition": "A number attached to an input that controls how strongly it affects the neuron; weights are adjusted during training." },
+    { "term": "Bias", "definition": "An extra number added to a neuron's weighted sum that lets the neuron shift its output up or down." },
+    { "term": "Activation function", "definition": "A function applied to a neuron's weighted sum that introduces non-linearity, such as ReLU or sigmoid." },
+    { "term": "ReLU", "definition": "A simple activation function that returns the input if it is positive and zero otherwise." },
+    { "term": "Sigmoid", "definition": "An activation function that squashes any number into a value between 0 and 1, useful for probabilities." },
+    { "term": "Hidden layer", "definition": "A layer of neurons between the input and output layers that learns intermediate features." },
+    { "term": "Forward pass", "definition": "The process of sending inputs through the network's layers to compute a prediction." },
+    { "term": "Loss function", "definition": "A function that turns the difference between predictions and correct answers into one number to minimize." },
+    { "term": "Gradient descent", "definition": "An optimization method that repeatedly moves weights a small step in the direction that lowers the loss." },
+    { "term": "Learning rate", "definition": "A positive number that controls how large each gradient descent step is." },
+    { "term": "Backpropagation", "definition": "The method that works backward from the loss to compute how much each weight should change, using the chain rule." },
+    { "term": "Overfitting", "definition": "When a model learns the training examples too well, including their noise, and performs worse on new data." },
+    { "term": "Dropout", "definition": "A regularization trick that randomly turns off some neurons during training so the network does not rely on any single one." }
+  ],
+  "resources": [
+    { "title": "3Blue1Brown: Neural Networks series", "url": "https://www.3blue1brown.com/topics/neural-networks", "type": "video", "note": "Animated videos that build intuition for neurons, layers, gradient descent and backpropagation." },
+    { "title": "Neural Networks and Deep Learning", "url": "https://neuralnetworksanddeeplearning.com/", "type": "book", "note": "A free online book that explains backpropagation and training with clear math and small experiments." },
+    { "title": "Dive into Deep Learning", "url": "https://d2l.ai/", "type": "book", "note": "An interactive textbook covering neural networks, training loops and practical deep learning with code." },
+    { "title": "TensorFlow Playground", "url": "https://playground.tensorflow.org/", "type": "tool", "note": "A visual tool for changing layers, neurons and learning rates and watching a tiny network train live." },
+    { "title": "scikit-learn: Neural network models", "url": "https://scikit-learn.org/stable/modules/neural_networks_supervised.html", "type": "docs", "note": "Official documentation for simple neural networks in scikit-learn with practical training guidance." },
+    { "title": "PyTorch Tutorials", "url": "https://pytorch.org/tutorials/", "type": "tutorial", "note": "Hands-on tutorials that show how to build and train neural networks in Python with PyTorch." }
+  ],
+  "prerequisites": ["machine-learning"],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What does a weight do in a neural network?",
+      "choices": ["It stores the final prediction", "It adds random noise to the output", "It multiplies an input and is adjusted during training", "It counts the number of layers"],
+      "answer": 2,
+      "explanation": "A weight multiplies an input to control how strongly that input affects a neuron. Training changes the weights so the network makes better predictions."
+    },
+    {
+      "id": "q2",
+      "question": "What is the output of the ReLU function for an input of -3?",
+      "choices": ["0", "-3", "3", "1"],
+      "answer": 0,
+      "explanation": "ReLU returns the input if it is positive and zero otherwise. Since -3 is negative, the output is 0."
+    },
+    {
+      "id": "q3",
+      "question": "Why do neural networks need non-linear activation functions?",
+      "choices": ["They make the training dataset larger", "They remove the need for weights", "They guarantee the model never overfits", "Without them, stacked layers collapse into a single linear function"],
+      "answer": 3,
+      "explanation": "A composition of linear functions is still linear, so a deep stack with no activations would have the same power as one straight-line rule. Activations add the bends needed to learn complex patterns."
+    },
+    {
+      "id": "q4",
+      "question": "What happens during a forward pass?",
+      "choices": ["The weights are updated using gradients", "Input numbers flow through the layers to produce a prediction", "The test set is used to choose settings", "The data is split into training and validation sets"],
+      "answer": 1,
+      "explanation": "A forward pass sends inputs through the network's layers to compute the output. Weight updates happen later, after the loss and backward pass."
+    },
+    {
+      "id": "q5",
+      "question": "What is the job of a loss function?",
+      "choices": ["It generates new training examples", "It chooses which neuron to delete", "It measures how wrong the model's prediction is", "It converts inputs into weights"],
+      "answer": 2,
+      "explanation": "The loss function compares predictions with the correct answers and turns the errors into one number. Training tries to make that number smaller."
+    },
+    {
+      "id": "q6",
+      "question": "In gradient descent, which way are the weights moved?",
+      "choices": ["In the direction that lowers the loss, opposite the gradient", "In the direction that raises the loss", "Randomly, to escape the loss", "Only when the loss is already zero"],
+      "answer": 0,
+      "explanation": "The gradient points toward increasing loss, so gradient descent steps in the opposite direction. A small learning rate controls the step size."
+    },
+    {
+      "id": "q7",
+      "question": "What does backpropagation compute?",
+      "choices": ["The final prediction from the input", "A new dataset for training", "The number of neurons in the input layer", "The gradient of the loss for each weight by working backward"],
+      "answer": 3,
+      "explanation": "Backpropagation applies the chain rule from the output loss back through the layers. It efficiently obtains the gradient for every weight so gradient descent can update them."
+    },
+    {
+      "id": "q8",
+      "question": "The learning rate is so large that the loss jumps up and down and never settles. What should you do?",
+      "choices": ["Raise the learning rate further", "Lower the learning rate so each step is smaller", "Delete the validation set", "Remove all hidden layers"],
+      "answer": 1,
+      "explanation": "A learning rate that is too large makes the weights overshoot the good region. Lowering it makes each step smaller so training can settle."
+    },
+    {
+      "id": "q9",
+      "question": "Training accuracy is 99% but validation accuracy is 60%. What is the most likely problem?",
+      "choices": ["Underfitting, because the model is too simple", "A perfect model with no problems", "Overfitting, because the model memorized training examples", "A data loading error that always happens"],
+      "answer": 2,
+      "explanation": "A large gap between high training accuracy and low validation accuracy is the classic sign of overfitting. The model learned the training examples instead of a general pattern."
+    },
+    {
+      "id": "q10",
+      "question": "What range of values does the sigmoid function output?",
+      "choices": ["Between 0 and 1", "Between -1 and 1", "All positive numbers with no upper limit", "Only 0 or 1"],
+      "answer": 0,
+      "explanation": "Sigmoid maps any real number into a value between 0 and 1. That makes it useful for turning a score into a probability."
+    },
+    {
+      "id": "q11",
+      "question": "Why can adding depth, meaning more hidden layers, help a network?",
+      "choices": ["Depth removes the need for training data", "Each layer can combine earlier features into more complex features", "Depth makes gradients always larger", "Depth lets the model skip backpropagation"],
+      "answer": 1,
+      "explanation": "Each hidden layer transforms the output of the previous layer. This lets the network build a hierarchy, combining simple features into more complex ones."
+    },
+    {
+      "id": "q12",
+      "question": "Which is a sensible way to reduce overfitting?",
+      "choices": ["Train for many more epochs on the same small dataset", "Evaluate on the training set instead of the validation set", "Make the network much larger with no regularization", "Use more training data or add dropout and early stopping"],
+      "answer": 3,
+      "explanation": "More data gives the model more examples to generalize from. Dropout and early stopping also limit memorization, so they are standard ways to fight overfitting."
+    }
+  ]
+}
