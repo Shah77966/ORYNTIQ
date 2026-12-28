@@ -33,7 +33,7 @@ export function buildE2eEnv(base = process.env) {
     SMTP_SECURE: 'false',
     SMTP_USER: '',
     SMTP_PASS: '',
-    SMTP_FROM: 'AI Learning Map <no-reply@e2e.local>',
+    SMTP_FROM: 'ORYNTIQ <no-reply@e2e.local>',
     E2E_SMTP_HTTP_PORT: String(E2E_SMTP_HTTP_PORT),
   };
 }

@@ -3,12 +3,12 @@ import './globals.css';
 
 export const metadata = {
   title: {
-    default: 'AI Learning Map',
-    template: '%s · AI Learning Map',
+    default: 'ORYNTIQ',
+    template: '%s · ORYNTIQ',
   },
   description:
-    'Learn AI step by step: math, Python, machine learning, LLMs, RAG, agents and deployment.',
-  applicationName: 'AI Learning Map',
+    'ORYNTIQ — A Smarter Path to Knowledge. Learn AI step by step: math, Python, machine learning, LLMs, RAG, agents and deployment.',
+  applicationName: 'ORYNTIQ',
 };
 
 export const viewport = {
@@ -20,7 +20,7 @@ export const viewport = {
   ],
 };
 
-const themeInitScript = `(function(){try{var t=localStorage.getItem('ai-learning-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
+const themeInitScript = `(function(){try{var t=localStorage.getItem('oryntiq-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
 
 export default async function RootLayout({ children }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;

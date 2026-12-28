@@ -112,7 +112,7 @@ export default async function LandingPage() {
             Learn AI, one clear step at a time. <em>From math basics to AI agents.</em>
           </h1>
           <p className="lead">
-            AI Learning Map is a guided path for real understanding. Take a short entry quiz. Study
+            ORYNTIQ is a guided path for real understanding. Take a short entry quiz. Study
             simple lessons with diagrams. Pass topic tests. Follow a roadmap from where you are to
             where you want to be.
           </p>
@@ -273,7 +273,7 @@ export default async function LandingPage() {
       </section>
 
       <footer className={styles.footer}>
-        <span>AI Learning Map · Learn AI with clear steps and honest tests.</span>
+        <span>ORYNTIQ · A Smarter Path to Knowledge.</span>
         <span className={styles.footerLinks}>
           {user ? (
             <Link href="/dashboard">Dashboard</Link>

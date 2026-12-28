@@ -1,6 +1,8 @@
-# AI Learning Map
+# ORYNTIQ
 
-An AI learning platform that takes a learner from math basics to LLMs, agents, RAG and production deployment. It is a complete Next.js application with accounts, an entry quiz, 26 practical lessons, topic tests, personal roadmaps, public roadmap sharing, study-time tracking and an admin panel.
+> A Smarter Path to Knowledge.
+
+ORYNTIQ is an AI learning platform that takes a learner from math basics to LLMs, agents, RAG and production deployment. It is a complete Next.js application with accounts, an entry quiz, 26 practical lessons, topic tests, personal roadmaps, public roadmap sharing, study-time tracking and an admin panel.
 
 All lesson content lives in versioned JSON files under `content/topics/`. The lessons were generated with AI assistance and are flagged for human review before you rely on them for public teaching.
 
@@ -191,7 +193,7 @@ External link checking is not part of CI because third-party sites can be slow o
    # SMTP_SECURE=false
    # SMTP_USER=...
    # SMTP_PASS=...
-   # SMTP_FROM="AI Learning Map <no-reply@example.com>"
+   # SMTP_FROM="ORYNTIQ <no-reply@example.com>"
    ```
 
    `POSTGRES_PASSWORD`, `AUTH_SECRET` and `ADMIN_PASSWORD` are required by Compose interpolation. Keep `POSTGRES_PASSWORD` URL-safe (letters, digits, `-`, `_`) because it is embedded in `DATABASE_URL`.

@@ -23,7 +23,7 @@ function toggleTheme() {
   const next = getSnapshot() === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   try {
-    window.localStorage.setItem('ai-learning-theme', next);
+    window.localStorage.setItem('oryntiq-theme', next);
   } catch {
     // Storage can be blocked; the theme still applies for this page view.
   }

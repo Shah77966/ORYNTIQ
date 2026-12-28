@@ -1,4 +1,4 @@
-# AI Learning Map — Build Plan
+# ORYNTIQ — Build Plan
 
 ## 1. Product summary
 

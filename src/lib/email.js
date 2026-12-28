@@ -40,12 +40,12 @@ function escapeHtml(value) {
 
 export async function sendPasswordResetEmail({ to, resetUrl }) {
   if (!isEmailConfigured()) return { sent: false, reason: 'not_configured' };
-  const from = process.env.SMTP_FROM || 'AI Learning Map <no-reply@localhost>';
+  const from = process.env.SMTP_FROM || 'ORYNTIQ <no-reply@localhost>';
   const safeUrl = escapeHtml(resetUrl);
   const text = [
     'Hello,',
     '',
-    'We received a request to reset your AI Learning Map password.',
+    'We received a request to reset your ORYNTIQ password.',
     'Open this link to choose a new password. The link works once and expires in 30 minutes:',
     '',
     resetUrl,
@@ -55,7 +55,7 @@ export async function sendPasswordResetEmail({ to, resetUrl }) {
   const html = `
     <div style="font-family: system-ui, sans-serif; line-height: 1.6; color: #101828;">
       <p>Hello,</p>
-      <p>We received a request to reset your AI Learning Map password.</p>
+      <p>We received a request to reset your ORYNTIQ password.</p>
       <p>Open this link to choose a new password. The link works once and expires in 30 minutes:</p>
       <p><a href="${safeUrl}" rel="noopener">Reset my password</a></p>
       <p>If you did not ask for this, you can ignore this email.</p>
@@ -64,7 +64,7 @@ export async function sendPasswordResetEmail({ to, resetUrl }) {
   await getTransport().sendMail({
     from,
     to,
-    subject: 'Reset your AI Learning Map password',
+    subject: 'Reset your ORYNTIQ password',
     text,
     html,
   });

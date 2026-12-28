@@ -2,9 +2,9 @@ import Link from 'next/link';
 import styles from './Logo.module.css';
 
 export default function Logo({ href = '/', compact = false, idSuffix = '' }) {
-  const gradientId = `ai-lm-logo${idSuffix}`;
+  const gradientId = `oryntiq-logo${idSuffix}`;
   return (
-    <Link href={href} className={styles.logo} aria-label="AI Learning Map home">
+    <Link href={href} className={styles.logo} aria-label="ORYNTIQ home">
       <span className={styles.mark} aria-hidden="true">
         <svg viewBox="0 0 32 32" width="32" height="32" role="presentation">
           <defs>
@@ -28,8 +28,8 @@ export default function Logo({ href = '/', compact = false, idSuffix = '' }) {
       </span>
       {!compact && (
         <span className={styles.text}>
-          <span className={styles.name}>AI Learning Map</span>
-          <span className={styles.tag}>Learn clearly. Build confidently.</span>
+          <span className={styles.name}>ORYNTIQ</span>
+          <span className={styles.tag}>A Smarter Path to Knowledge.</span>
         </span>
       )}
     </Link>

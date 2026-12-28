@@ -117,7 +117,7 @@ export async function waitForResetLink(email, timeoutMs = 10000) {
     const messages = await getSmtpMessages();
     const message = messages.find(
       (item) =>
-        item.subject.includes('Reset your AI Learning Map password') &&
+        item.subject.includes('Reset your ORYNTIQ password') &&
         (item.to.includes(email) ||
           (item.envelopeTo ?? []).some((address) => address.toLowerCase() === email.toLowerCase())),
     );
