@@ -1,5 +1,12 @@
 import Link from 'next/link';
-import { IconBook, IconChart, IconShield, IconTarget } from '@/components/icons.jsx';
+import {
+  IconBook,
+  IconBookmark,
+  IconChart,
+  IconLayers,
+  IconShield,
+  IconTarget,
+} from '@/components/icons.jsx';
 import styles from './Dashboard.module.css';
 import { getAreaName } from '@/lib/areas.js';
 import { topicOrder } from '@/lib/curriculum.js';
@@ -23,7 +30,8 @@ const NEXT_STEP_REASONS = {
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [publishedTopics, latestEntry, testsTaken, activityByDay] = await Promise.all([
+  const [publishedTopics, latestEntry, testsTaken, activityByDay, savedBookmarks] =
+    await Promise.all([
     prisma.topic.findMany({
       where: { status: 'PUBLISHED' },
       orderBy: { sortOrder: 'asc' },
@@ -50,6 +58,23 @@ export default async function DashboardPage() {
       by: ['day'],
       where: { userId: user.id },
       _sum: { seconds: true },
+    }),
+    prisma.bookmark.findMany({
+      where: { userId: user.id, topic: { status: 'PUBLISHED' } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        createdAt: true,
+        topic: {
+          select: {
+            slug: true,
+            title: true,
+            summary: true,
+            area: true,
+            minutes: true,
+            notes: { where: { userId: user.id }, select: { updatedAt: true } },
+          },
+        },
+      },
     }),
   ]);
 
@@ -78,6 +103,7 @@ export default async function DashboardPage() {
     recommendedSlug: latestEntry?.recommendedSlug ?? null,
   });
   const recommended = nextStep ? topicBySlug.get(nextStep.slug) ?? null : null;
+  const savedLessons = savedBookmarks.map((bookmark) => bookmark.topic);
 
   const firstName = (user.name || '').trim().split(/\s+/)[0];
 
@@ -198,6 +224,77 @@ export default async function DashboardPage() {
                 </Link>
               )}
             </div>
+          </section>
+
+          <section className={`card card-pad ${styles.ctaCard}`} aria-labelledby="tracks-cta-title">
+            <span className={styles.ctaIcon} aria-hidden="true">
+              <IconLayers size={26} />
+            </span>
+            <div className={styles.ctaBody}>
+              <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>
+                New here or want a plan?
+              </p>
+              <h2 id="tracks-cta-title" className={styles.ctaTitle}>
+                Follow a guided track
+              </h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Start from zero, build with LLMs, or deploy AI safely. Each track shows what to
+                learn first and the exact next lesson.
+              </p>
+            </div>
+            <div className={styles.ctaActions}>
+              <Link href="/tracks" className="btn btn-secondary">
+                Browse tracks
+              </Link>
+            </div>
+          </section>
+
+          <section className="card card-pad stack" aria-labelledby="saved-lessons-title">
+            <div className="row">
+              <span className={styles.focusIcon} aria-hidden="true">
+                <IconBookmark size={18} />
+              </span>
+              <div className="spacer">
+                <h2 id="saved-lessons-title" style={{ margin: 0 }}>
+                  Saved lessons
+                </h2>
+                <p className="muted small" style={{ margin: '0.25rem 0 0' }}>
+                  {savedLessons.length === 0
+                    ? 'Bookmark any lesson to keep it here for later.'
+                    : 'Lessons you bookmarked for later. Open one to keep going.'}
+                </p>
+              </div>
+              {savedLessons.length > 0 ? (
+                <span className="badge">{savedLessons.length} saved</span>
+              ) : null}
+            </div>
+
+            {savedLessons.length > 0 ? (
+              <ul className={styles.topicList}>
+                {savedLessons.map((topic) => (
+                  <li key={topic.slug} className={styles.topicItem}>
+                    <div className={styles.topicMain}>
+                      <Link href={`/topics/${topic.slug}`} className={styles.topicTitle}>
+                        {topic.title}
+                      </Link>
+                      <p className={styles.topicSummary}>{topic.summary}</p>
+                      <div className={styles.topicMeta}>
+                        <span className={styles.topicArea}>{getAreaName(topic.area)}</span>
+                        <span className="badge">{topic.minutes} min</span>
+                        {topic.notes.length > 0 ? (
+                          <span className="badge badge-accent">Has note</span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className={styles.topicActions}>
+                      <Link href={`/topics/${topic.slug}`} className="btn btn-secondary btn-sm">
+                        Open lesson
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </section>
 
           <section className="card card-pad stack" aria-labelledby="weak-areas-title">

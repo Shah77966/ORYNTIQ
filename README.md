@@ -2,7 +2,7 @@
 
 > A Smarter Path to Knowledge.
 
-ORYNTIQ is an AI learning platform that takes a learner from math basics to LLMs, agents, RAG and production deployment. It is a complete Next.js application with accounts, an entry quiz, 26 practical lessons, topic tests, personal roadmaps, public roadmap sharing, study-time tracking and an admin panel.
+ORYNTIQ is an AI learning platform that takes a learner from AI literacy and computer basics through math, Python, LLMs, agents, RAG and production deployment. It is a complete Next.js application with accounts, an entry quiz, guided tracks, 28 practical lessons, bookmarks and private lesson notes, topic tests, personal roadmaps, public roadmap sharing, study-time tracking and an admin panel.
 
 All lesson content lives in versioned JSON files under `content/topics/`. The lessons were generated with AI assistance and are flagged for human review before you rely on them for public teaching.
 
@@ -10,7 +10,10 @@ All lesson content lives in versioned JSON files under `content/topics/`. The le
 
 - **Accounts**: email/password sign-up and sign-in, Argon2id password hashing, forgot/reset password by email, account disabling, server-side session invalidation.
 - **Guided learning**: a 16-question entry quiz across 8 subject areas that recommends a starting topic.
-- **Lessons**: 26 topics with why-it-matters, simple and deep explanations, a worked example, a code exercise, a Mermaid diagram, step-by-step visual mode, common mistakes, glossary, quiz and curated HTTPS links.
+- **Guided tracks**: three ordered paths (`Start from zero`, `Build with LLMs`, `Deploy AI safely`) with a clear outcome, prerequisites note, per-track progress and a direct next-lesson action. Tracks are also linked from the sidebar, mobile navigation and dashboard.
+- **Lessons**: 28 topics with why-it-matters, simple and deep explanations, a worked example, a code exercise, a Mermaid diagram, step-by-step visual mode, common mistakes, glossary, quiz and curated HTTPS links. Lesson pages include an On this page jump-link outline, Quick refresher cards for prerequisites (with pass status), lesson position and Previous/Next lesson navigation in curriculum order.
+- **Beginner on-ramp**: `ai-literacy` and `computer-basics` start from zero with no math or coding background. A new `New to AI? Start here` roadmap goal combines them with math and Python; the entry quiz now recommends AI literacy first for a complete beginner.
+- **Personal study tools**: bookmark any lesson to add it to the dashboard's Saved lessons list, and keep a private note (up to 5,000 characters) on each lesson. Bookmarks and notes are stored in PostgreSQL and are only visible to the signed-in learner.
 - **Topic tests**: 5-question tests drawn from a 12-question bank per topic. 80% is a pass, best score and attempts are saved, and passing marks a topic complete.
 - **Roadmaps**: goal templates expand to include every prerequisite in a safe order. Roadmaps can be kept private or shared through a public link, and show completion progress.
 - **Progress tracking**: dashboard with completion, scores, weak areas, study time and streaks. Study time is recorded with a periodic heartbeat on lesson pages.
@@ -87,7 +90,7 @@ Prerequisites: Node.js 22.12 or newer, npm, and either Docker Desktop or an exis
 
 ### Using the app
 
-- **Learner**: create an account → dashboard → entry quiz (16 questions across 8 areas, or skip) → Topics (search and filter by area) → open a lesson, read and switch to Visual mode → take the 5-question topic test (80% to pass) → build a roadmap from a goal on Roadmaps → share it with a public link if you want.
+- **Learner**: create an account → dashboard → follow a guided track from Tracks or take the entry quiz (16 questions across 8 areas) → Topics (search and filter by area) → open a lesson, bookmark it, write a private note, use the On this page outline or prerequisite Quick refresher, read and switch to Visual mode, then use Previous/Next lesson links → take the 5-question topic test (80% to pass) → find saved lessons on the dashboard → build a roadmap from a goal on Roadmaps → share it with a public link if you want.
 - **Admin**: sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` → Admin from the sidebar. Review totals, open Learners for details, disable/re-enable accounts, download learner/attempt CSVs, and edit content in Content. A draft lesson is visible only to admins and returns 404 to learners.
 
 ## Scripts
@@ -142,7 +145,7 @@ Do not commit `.env`. `.env.example` documents the defaults and production-only 
 npm test
 ```
 
-Vitest covers API error handling and CSRF-style origin checks, validation, grading, roadmap DAG building, progress and weak-area logic, CSV escaping, rate limits, password hashing, content schema checks, security headers/CSP and reset token helpers.
+Vitest covers API error handling and CSRF-style origin checks, validation, grading, roadmap DAG building, guided-track progress, lesson position/prerequisite refresher logic, bookmark/note validation and helpers, progress and weak-area logic, CSV escaping, rate limits, password hashing, content schema checks, security headers/CSP and reset token helpers.
 
 ### End-to-end tests
 
@@ -153,11 +156,11 @@ npm run test:e2e
 The Playwright config and `scripts/e2e-server.mjs` do the following on every run:
 
 1. Build the production app using E2E environment overrides.
-2. Clear the schema of the database in `TEST_DATABASE_URL` (it must end with `_test`), apply migrations and seed the 26 topics plus an E2E admin.
+2. Clear the schema of the database in `TEST_DATABASE_URL` (it must end with `_test`), apply migrations and seed the 28 topics plus an E2E admin.
 3. Start a local SMTP capture server (`127.0.0.1:2525`, HTTP inspection on `127.0.0.1:2526`).
 4. Start the Next.js production server on `http://localhost:3100` (from the existing production build).
 
-The suite covers sign-up, sign-out/sign-in and bad passwords, guest redirects, password reset through the captured email and single-use token, the full entry quiz, topic search/filtering, lesson Mermaid diagrams and visual mode, study heartbeat recording, two passing topic tests, roadmap creation/order/private and public sharing, admin page/API authorization, learner disable/re-enable, CSV download and the admin content list.
+The suite covers sign-up, sign-out/sign-in and bad passwords, guest redirects, password reset through the captured email and single-use token, the full entry quiz, guided tracks and progress, topic search/filtering, lesson Mermaid diagrams and visual mode, Previous/Next lesson navigation, bookmarking a lesson, saving and reloading a private note, saved lessons and note markers on the dashboard, study heartbeat recording, two passing topic tests, roadmap creation/order/private and public sharing, admin page/API authorization, learner disable/re-enable, CSV download and the admin content list.
 
 Make sure ports 3100, 2525 and 2526 are free and Docker/PostgreSQL is running. If Playwright browsers are missing, install Chromium with `npx playwright install chromium`.
 
@@ -285,7 +288,7 @@ prisma/                  Prisma schema and SQL migrations
 scripts/                 seed, content/link checks, E2E launcher and SMTP capture
 src/app/                 App Router pages and API routes
 src/components/          UI components and CSS Modules
-src/lib/                 validation, content schema, grading, progress, roadmap, DB, security helpers
+src/lib/                 validation, content schema, grading, progress, roadmap, study tools, DB, security helpers
 tests/unit/              Vitest unit tests
 tests/e2e/               Playwright end-to-end tests
 docker-compose.yml       production app + PostgreSQL + Caddy HTTPS

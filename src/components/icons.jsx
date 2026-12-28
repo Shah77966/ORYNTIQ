@@ -38,6 +38,14 @@ export function IconBook(props) {
   );
 }
 
+export function IconBookmark(props) {
+  return (
+    <Svg {...props}>
+      <path d="M6.5 4h11v16.5l-5.5-3.7-5.5 3.7V4Z" />
+    </Svg>
+  );
+}
+
 export function IconMap(props) {
   return (
     <Svg {...props}>

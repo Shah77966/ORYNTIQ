@@ -23,7 +23,7 @@ test.describe('authentication and password reset', () => {
     const name = 'Avery Auth';
 
     await signUpViaUi(page, { name, email });
-    await expect(page.getByText('0 / 26', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 / 28', { exact: true })).toBeVisible();
 
     await signOutViaUi(page);
     await page.goto('/signin');

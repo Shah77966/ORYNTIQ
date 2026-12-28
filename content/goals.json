@@ -7,6 +7,12 @@
       "topics": ["math-basics", "python", "traditional-ai", "machine-learning"]
     },
     {
+      "id": "new-to-ai",
+      "title": "New to AI? Start here",
+      "description": "A gentle on-ramp with no prior experience: learn what AI is, how computers and the web work, then build the math and Python foundations.",
+      "topics": ["ai-literacy", "computer-basics", "math-basics", "python"]
+    },
+    {
       "id": "ai-foundations",
       "title": "Learn AI from scratch",
       "description": "A complete beginner path: math, Python, machine learning, neural networks, transformers, LLMs, prompting, evaluation and safety.",

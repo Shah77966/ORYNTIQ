@@ -1,0 +1,316 @@
+{
+  "slug": "ai-literacy",
+  "title": "AI Literacy: How AI Works and Where It Is Used",
+  "area": "foundations",
+  "level": "beginner",
+  "minutes": 25,
+  "summary": "A plain-language first lesson on what AI is, how it learns from examples, where you meet it each day and how to use it safely and critically.",
+  "prerequisites": [],
+  "whyItMatters": [
+    "AI is already part of ordinary life. It ranks search results, suggests videos, routes deliveries, filters spam, unlocks phones with your face and powers chat assistants that can write, summarize and answer questions. You do not have to become an engineer to be affected by these systems. You are already a user, and soon you may also be a product manager, teacher, parent, patient or citizen deciding when an AI answer can be trusted. A clear mental model helps you take part in those decisions instead of treating AI as either magic or a threat.",
+    "Public talk about AI swings between two extremes. One story says it will solve every problem. The other says it will replace everyone and cannot be controlled. Neither story helps you use the tools well. AI literacy replaces both with better questions: What task is this system doing? What examples did it learn from? How was it tested? Where does it fail? Who checks the result before something important happens? Once you can ask those questions, AI becomes easier to understand, easier to evaluate and much less intimidating.",
+    "The best news is that you do not need advanced math or programming to start. You only need curiosity and the willingness to test a claim with an example. This lesson gives you the core ideas behind modern AI, explains the words you will hear most often and shows a simple way to judge any AI tool. Later lessons build practical skills such as using computers, Python, math and machine learning. This first lesson is your map of the whole territory."
+  ],
+  "simple": [
+    "**Artificial intelligence (AI)** is a broad name for computer systems that perform tasks we usually associate with human thinking. That can mean recognizing a face in a photo, translating a sentence, recommending a song, spotting an unusual bank transaction or generating an email. AI systems do not become people. They are programs that find patterns in data and use those patterns to make a prediction, a suggestion or a piece of new content.",
+    "Most AI you meet today is **narrow AI**. A navigation app is good at estimating travel time, but it cannot write a poem or diagnose an illness. A chess engine can beat grandmasters, but it cannot make breakfast. A chat assistant feels more general because it can discuss many topics, yet it is still built for a limited set of language tasks. It does not have a body, goals or feelings of its own. That is why people say it is powerful without being human.",
+    "The words AI, machine learning, deep learning and generative AI sit inside one another. **AI** is the whole umbrella. **Machine learning (ML)** is a family of methods where a computer learns patterns from examples instead of following only hand-written rules. **Deep learning** is machine learning with many-layered neural networks, which is especially good at recognizing images, speech and language. **Generative AI** describes systems that create new content, such as text, images, music or code. A **large language model (LLM)** is a generative AI model trained heavily on text.",
+    "The core learning loop is surprisingly human. Imagine building a spam filter. You collect thousands of emails already marked as spam or not spam. The system looks at features such as certain words, links and sender patterns. During **training**, it adjusts internal numbers until its guesses match the examples better. If it marks a real invoice as spam, an error signal nudges those numbers in another direction. After many rounds, it has learned a statistical recipe for spam. Nobody wrote a rule for every possible email.",
+    "Once training is finished, people **use** the model, which is called inference. When a new email arrives, the model produces a score such as 0.93 for spam and 0.07 for normal mail. That score is not a proof. It is an estimate based on patterns seen during training. The model may be wrong when a normal email looks unusual or when spammers change their style. Good systems set a threshold and decide how much risk is acceptable. They also watch for mistakes after launch.",
+    "**Generative AI** works in a related way, but it produces content instead of a label. A text model reads your prompt and predicts likely next pieces of text, one small piece at a time. An image model starts from patterns learned from many pictures and gradually creates an image that fits your description. This is why a model can write a helpful explanation and still invent a fake quotation. It is optimized to produce plausible output, not to guarantee truth. A confident tone is a writing style, not evidence.",
+    "You already meet AI in many places. Maps predict traffic. Streaming services guess what you want next. Banks flag suspicious payments. Email filters block spam. Voice assistants turn speech into text. Hospitals use imaging models as a second pair of eyes. Social apps rank posts. Online stores suggest products. Some uses are low-stakes and convenient, like a playlist suggestion. Others are high-stakes, like medical screening, hiring or lending. The same basic idea can be harmless in one setting and serious in another, so context matters.",
+    "Using AI well is a skill. Give clear context and state what you want. Check important facts, numbers and quotations against a reliable source. Do not paste passwords, private customer data or confidential documents into a public tool. Remember that models learn from data that may contain bias, so ask who could be helped or harmed. Treat an AI answer as a first draft or a thinking partner, not as an authority. And keep a person responsible for decisions that affect other people. AI can save time, but it cannot replace your judgment."
+  ],
+  "deep": [
+    "### AI is narrow, even when it feels general\n\nA useful way to understand modern AI is to separate **capability** from **appearance**. A system can sound fluent and still have no model of the world that you and I would recognize. It has learned statistical relationships from data. A translation model learns how words and phrases line up across languages. A recommendation model learns which items tend to be clicked by people with similar histories. A language model learns which tokens tend to follow other tokens in many contexts. Those are real, useful capabilities, but they are tied to the data and objective used during training.\n\nEven a chat assistant that discusses physics, history and cooking is narrow in an important sense. It does not choose its own goals, cannot verify that every statement is true and may fail in a new situation that is very different from its training data. When we call it narrow, we do not mean weak. We mean its skill is bounded by the task, the data and the testing. A model that shines on a benchmark can still stumble in your actual workplace. Literacy means asking what the model was trained to do and how it performs on the task in front of you.",
+    "### The learning loop: data, prediction, error, update\n\nSupervised machine learning is easier to picture with an example. Suppose you want to predict whether a student will pass a course. You gather historical records with features such as study hours, attendance and previous scores, and you know the result for each student. The model makes a prediction, compares it with the real outcome and calculates an **error**. Training adjusts the model's internal numbers to reduce that error over many examples. With enough good data, the model can pick up patterns that are hard to express as if-then rules.\n\nThere are two big lessons here. First, the data is part of the model's education. If the historical records are incomplete, biased or measured badly, the model learns those problems too. Second, models need a fair test. We usually split data into a **training set** for learning, a **validation set** for tuning choices and a **test set** saved for a final check. If we judge a model only on examples it has already seen, we may mistake memorization for understanding. That failure is called **overfitting**. The same idea applies to generative AI: a model can repeat patterns from its training data without truly knowing whether they are correct in a new situation.",
+    "### Why confident answers can be wrong\n\nLanguage models generate text by predicting likely tokens from context. Most of the time this produces fluent, useful answers because many patterns in writing are reliable. But fluent is not the same as factual. When the model lacks a reliable pattern or the prompt asks for something outside its knowledge, it may fill the gap with a plausible-sounding name, date, citation or statistic. That is commonly called a **hallucination**. The model is doing what it was trained to do: produce likely text. It is not checking a hidden encyclopedia unless the product adds a separate search or retrieval step.\n\nOther limits are just as important. A model's knowledge may be out of date because training stopped earlier. It may miss context you did not include. It may perform better in English than in your language. It may reproduce stereotypes from its training data. A system can also be manipulated by confusing instructions, accidental or deliberate. That is why serious products combine models with tests, human review, source citations, logging and clear limits. When you use an AI tool, ask what could go wrong and how you would notice. For a recipe idea, a small error is easy to spot. For a medical dose or legal claim, the cost of an unchecked error can be very high.",
+    "### Five questions that build AI literacy\n\nYou can review almost any AI system with five practical questions.\n\n1. **What task is it doing?** Is it classifying, ranking, predicting a number, retrieving information or generating content? A clear task helps you judge the output against the right standard.\n2. **What data shaped it?** Was the data large, recent, representative and checked for quality? Who might be missing from the examples?\n3. **How was it tested?** Was the test fair and separate from training? What error rate is acceptable for this use, and did the tests reflect real users?\n4. **What happens when it is wrong?** Is there a human check, an appeal path or a fallback? A low-stakes suggestion can tolerate more errors than a decision about a person's money or health.\n5. **Who is responsible?** A tool does not remove accountability from the team that chooses, deploys or relies on it. Ask who owns the outcome and how mistakes are reviewed.\n\nThese questions work for a spam filter, a hiring tool, a school chatbot and a medical imaging system. They turn a vague debate about whether AI is good or bad into a specific conversation about a specific design.",
+    "### From literacy to skill\n\nAI literacy is the ability to understand, use and question AI systems in everyday life. It is not a single fact you memorize. It is a habit: notice when AI is involved, ask how it works, test one claim and consider who is affected. With that habit, you can learn the technical skills that follow without losing sight of the bigger picture.\n\nIf you want to build AI systems, the next steps are practical. Learn how computers, files, the terminal and the web work in **Computer and Web Basics for AI**. Learn the small set of math ideas behind machine learning in **Math Basics for AI**. Then write your first programs in **Python for AI** and see how simple models learn in **Machine Learning Basics**. Each lesson adds one layer, and each layer makes the whole field feel less mysterious."
+  ],
+  "workedExample": {
+    "title": "Decide whether an AI assistant fits a library help desk",
+    "scenario": "A small public library receives hundreds of routine questions each week: opening hours, how to print, how to request a book and how to use the catalogue. The team is considering an AI chat assistant on its website. They hope it will answer simple questions quickly, but they do not want to give visitors wrong information about fines, privacy or account access.",
+    "steps": [
+      "Write down the exact task: answer common library questions from an approved list of library facts, not from the open internet.",
+      "Check the data: confirm the hours, rules and service descriptions are current and owned by a staff member who can update them.",
+      "Choose limits: let the assistant answer only questions covered by the approved facts, and hand anything else to a human.",
+      "Test with real examples: try twenty common questions plus confusing ones about fines, lost cards and private account details.",
+      "Decide the launch rule: require a clear source link and a visible 'Ask a librarian' fallback, then review mistakes every week."
+    ],
+    "result": "The library does not ask whether the AI is 'smart enough' in general. It narrows the task, checks the data, sets a boundary and tests realistic examples. The assistant can save time on opening-hours and printing questions while people keep responsibility for anything that touches money, privacy or exceptions. This is AI literacy in action: a specific task, honest limits and a plan for errors.",
+    "code": {
+      "language": "text",
+      "content": "Task: answer approved library FAQs only\nSource of truth: staff-maintained FAQ page\nOut of scope: fines, accounts, private data, legal advice\nFallback: 'Ask a librarian' link\nReview: check transcripts weekly and log errors"
+    }
+  },
+  "exercise": {
+    "prompt": "Part 1: Read the four examples below and label each one as **machine learning**, **generative AI** or **not AI**. Explain your choice in one sentence.\n\n- A. A photo app suggests tags such as 'beach' and 'dog' after seeing many labeled photos.\n- B. A text tool writes a polite reply to a customer email from a short prompt.\n- C. A calculator adds 17 and 25 using a fixed arithmetic rule.\n- D. A map suggests a route that avoids predicted traffic.\n\nPart 2: Pick one AI tool you use or have heard about. Write five lines using the five questions from the Deep section: task, data, testing, what happens when wrong and who is responsible.",
+    "hints": [
+      "A model that creates new text or images is usually generative; a model that assigns a label or score is usually predictive machine learning.",
+      "A fixed rule such as addition does not learn from examples, so it is ordinary software rather than machine learning.",
+      "For Part 2, short honest answers are better than confident guesses. Write 'unknown, should ask' when the information is not public."
+    ],
+    "solution": "Part 1 example answers:\n\n- A: machine learning, because the app learns to classify images from labeled examples.\n- B: generative AI, because the tool creates new text from a prompt.\n- C: not AI, because a calculator follows a fixed arithmetic rule without learning from data.\n- D: machine learning, because the map uses learned patterns from traffic data to predict travel time and rank routes.\n\nPart 2 is open-ended. A strong answer for a video recommendation app could say: the task is ranking videos likely to be watched; the data includes viewing history and engagement; testing should use a held-out period and check for harmful recommendations; if it is wrong the user may see an unhelpful video, so controls and feedback matter; the platform and product team are responsible. Your exact answer will vary, but naming a specific task and a concrete failure is the goal.",
+    "starterCode": {
+      "language": "text",
+      "content": "Tool: \nTask it performs: \nData or examples it may use: \nHow I could test it: \nWhat happens if it is wrong: \nWho is responsible: "
+    }
+  },
+  "mistakes": [
+    "Treating AI as a person with beliefs and intentions. A model generates useful outputs from patterns in data; it does not understand in the human sense.",
+    "Assuming a confident answer is correct. Fluent language is easy to generate, and generative models can invent names, dates and citations.",
+    "Thinking one AI system can do every task. Most systems are narrow and should be judged on the specific job they are trained and tested for.",
+    "Pasting passwords, private messages or customer records into a public AI tool without checking how the data is stored or used.",
+    "Believing that machine learning is automatically neutral. Data, labels, goals and deployment choices all contain human decisions and possible bias.",
+    "Using an AI answer as the final word for a high-stakes decision without verification, human review or an appeal path.",
+    "Confusing automation with intelligence. A calculator and a simple rule-based script can be useful without being AI at all."
+  ],
+  "diagram": "flowchart LR\n  A[Question or task] --> B[Data and examples]\n  B --> C[Model finds patterns]\n  C --> D[Prediction or generated answer]\n  D --> E[People check and use the result]\n  E --> F[Feedback and corrections]\n  F --> B",
+  "diagramCaption": "AI is a loop, not a magic box: data shapes the model, the model produces output, and people decide how to use and correct it.",
+  "visualSteps": [
+    {
+      "title": "AI finds patterns in examples",
+      "description": "A model is trained on examples, then uses the patterns it learned to score a new input. The output is likely, not certain, so people still check important results.",
+      "diagram": "flowchart LR\n  A[Many examples] --> B[Training]\n  B --> C[Patterns stored as numbers]\n  D[New input] --> C\n  C --> E[Prediction or content]\n  E --> F[Human review]"
+    },
+    {
+      "title": "AI, machine learning and generative AI",
+      "description": "These terms are nested. AI is the broad umbrella, machine learning is a way to build AI from data, deep learning uses neural networks, and generative AI creates new content.",
+      "diagram": "flowchart TB\n  A[Artificial intelligence] --> B[Machine learning]\n  B --> C[Deep learning]\n  C --> D[Generative AI]\n  D --> E[Large language models]"
+    },
+    {
+      "title": "Training is not the same as using",
+      "description": "During training, the model learns from many examples and adjusts its numbers. During inference, the finished model makes a prediction or creates content for one new request.",
+      "diagram": "flowchart LR\n  A[Training data] --> B[Learn and adjust]\n  B --> C[Finished model]\n  D[New prompt] --> C\n  C --> E[Answer or prediction]\n  E --> F[Check and feedback]"
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Artificial intelligence (AI)",
+      "definition": "Computer systems that perform tasks that usually require human intelligence, such as recognizing patterns, translating text, recommending options or generating content."
+    },
+    {
+      "term": "Machine learning (ML)",
+      "definition": "A family of AI methods where a computer learns patterns from examples instead of following only rules written by a person."
+    },
+    {
+      "term": "Deep learning",
+      "definition": "Machine learning that uses neural networks with many layers. It is especially strong for images, speech and language."
+    },
+    {
+      "term": "Generative AI",
+      "definition": "AI systems that create new content such as text, images, audio or code from a prompt or other input."
+    },
+    {
+      "term": "Large language model (LLM)",
+      "definition": "A generative model trained on large amounts of text to predict likely next pieces of text and respond to prompts."
+    },
+    {
+      "term": "Training",
+      "definition": "The process of showing a model many examples so it can adjust its internal numbers and improve at a task."
+    },
+    {
+      "term": "Inference",
+      "definition": "Using a trained model to make a prediction or generate content for a new input."
+    },
+    {
+      "term": "Data",
+      "definition": "The examples, measurements or records a model learns from. Its quality, coverage and bias strongly affect the model's behavior."
+    },
+    {
+      "term": "Algorithm",
+      "definition": "A step-by-step method a computer follows. In machine learning, an algorithm is the procedure used to learn from data."
+    },
+    {
+      "term": "Hallucination",
+      "definition": "When an AI model states false or made-up information as if it were true, often because the output is plausible text rather than a checked fact."
+    },
+    {
+      "term": "Narrow AI",
+      "definition": "An AI system built for a specific task or limited set of tasks, even if it performs that task very well."
+    },
+    {
+      "term": "Bias",
+      "definition": "A systematic unfairness or skew in data, goals or decisions that can cause an AI system to work better or worse for different groups."
+    }
+  ],
+  "resources": [
+    {
+      "title": "Elements of AI",
+      "url": "https://www.elementsofai.com/",
+      "type": "course",
+      "note": "A free introductory course designed for people with no math or coding background. Good next step after this lesson."
+    },
+    {
+      "title": "NIST AI Risk Management Framework",
+      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "type": "docs",
+      "note": "A practical framework for thinking about trustworthiness, testing, governance and risks in AI systems."
+    },
+    {
+      "title": "IBM: What is artificial intelligence?",
+      "url": "https://www.ibm.com/think/topics/artificial-intelligence",
+      "type": "article",
+      "note": "A clear overview of AI, its main types and how it differs from machine learning and deep learning."
+    },
+    {
+      "title": "Wikipedia: Artificial intelligence",
+      "url": "https://en.wikipedia.org/wiki/Artificial_intelligence",
+      "type": "article",
+      "note": "A broad reference for history, approaches, applications and ethical questions; use it as a map, then follow the cited sources."
+    },
+    {
+      "title": "Wikipedia: Machine learning",
+      "url": "https://en.wikipedia.org/wiki/Machine_learning",
+      "type": "article",
+      "note": "A fuller look at supervised, unsupervised and reinforcement learning, overfitting and model evaluation."
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What is artificial intelligence?",
+      "choices": [
+        "A robot that always looks and acts human",
+        "Software that performs tasks that normally require human intelligence",
+        "A single database containing every fact",
+        "A type of computer screen"
+      ],
+      "answer": 1,
+      "explanation": "AI is a broad label for computer systems that recognize patterns, make predictions, recommend options or generate content. It does not have to look like a robot or be conscious."
+    },
+    {
+      "id": "q2",
+      "question": "Which statement best describes narrow AI?",
+      "choices": [
+        "It can do every human task equally well",
+        "It is built for a specific task or limited set of tasks",
+        "It is conscious like a person",
+        "It never makes mistakes"
+      ],
+      "answer": 1,
+      "explanation": "Today's AI systems are narrow: a navigation app, spam filter or language model is built for a particular kind of task, even when it feels very general."
+    },
+    {
+      "id": "q3",
+      "question": "How do machine learning systems usually improve at a task?",
+      "choices": [
+        "A programmer types every possible rule by hand",
+        "They find patterns in examples and adjust from errors",
+        "They download the correct answer from the internet",
+        "They guess randomly and never change"
+      ],
+      "answer": 1,
+      "explanation": "Machine learning finds statistical patterns in training examples. Errors during training guide changes to the model's internal numbers."
+    },
+    {
+      "id": "q4",
+      "question": "What is deep learning?",
+      "choices": [
+        "A type of machine learning that uses many-layered neural networks",
+        "A rule that says deep thoughts are better",
+        "A database with many tables",
+        "A way to write web pages"
+      ],
+      "answer": 0,
+      "explanation": "Deep learning is a branch of machine learning built on neural networks with many layers. It is widely used for images, speech and language."
+    },
+    {
+      "id": "q5",
+      "question": "What does a large language model mainly learn from?",
+      "choices": [
+        "A hand-written grammar book",
+        "Large amounts of text and the patterns between words",
+        "Only one author's diary",
+        "A list of one hundred fixed rules"
+      ],
+      "answer": 1,
+      "explanation": "Large language models learn statistical patterns from large text datasets, including how words and phrases tend to appear together."
+    },
+    {
+      "id": "q6",
+      "question": "Why can a generative AI answer sound confident but still be wrong?",
+      "choices": [
+        "It always checks every fact in a live database",
+        "It predicts likely text and may fill gaps with false details",
+        "It refuses to answer unfamiliar questions",
+        "It only answers in numbers"
+      ],
+      "answer": 1,
+      "explanation": "Generative models are trained to produce plausible output. Fluent writing can hide missing or invented facts unless the result is checked against reliable evidence."
+    },
+    {
+      "id": "q7",
+      "question": "What is a hallucination in AI?",
+      "choices": [
+        "When a screen flickers",
+        "When a model states false or made-up information as if it were true",
+        "When a computer runs out of memory",
+        "When a prompt is too short"
+      ],
+      "answer": 1,
+      "explanation": "A hallucination is confident output that is not grounded in truth, such as a fake citation, wrong date or invented product feature."
+    },
+    {
+      "id": "q8",
+      "question": "Which task is a good use of AI with human review?",
+      "choices": [
+        "Drafting a meeting summary that a person checks",
+        "Sending medical advice with no review",
+        "Deciding a court case entirely alone",
+        "Publishing private customer data"
+      ],
+      "answer": 0,
+      "explanation": "Low-stakes drafting with a human check is a sensible use. High-stakes decisions need stronger verification, accountability and safeguards."
+    },
+    {
+      "id": "q9",
+      "question": "What should you avoid pasting into a public AI chat tool?",
+      "choices": [
+        "A general question about photosynthesis",
+        "Passwords, private customer data or confidential documents",
+        "Your favorite color",
+        "A request to simplify a public article"
+      ],
+      "answer": 1,
+      "explanation": "Public tools may store or review conversations. Secrets and private data should not be shared unless your organization has approved that tool for that data."
+    },
+    {
+      "id": "q10",
+      "question": "What does training mean in machine learning?",
+      "choices": [
+        "Using a finished model to make one prediction",
+        "Showing a model many examples so it can adjust its internal settings",
+        "Installing a web browser",
+        "Deleting old files"
+      ],
+      "answer": 1,
+      "explanation": "Training is the learning stage. The model sees many examples, compares its output with the correct answer and adjusts its internal numbers."
+    },
+    {
+      "id": "q11",
+      "question": "Why can AI systems reflect bias?",
+      "choices": [
+        "Because computers have feelings",
+        "Because their data and goals reflect human choices and historical patterns",
+        "Because all algorithms are random",
+        "Because they are always trained on one person"
+      ],
+      "answer": 1,
+      "explanation": "Bias can enter through unbalanced or inaccurate data, labeling choices, objectives and how a system is deployed. These are human and social decisions, not just technical bugs."
+    },
+    {
+      "id": "q12",
+      "question": "Which question is most useful for thinking critically about an AI result?",
+      "choices": [
+        "Is the answer written in a nice font?",
+        "What evidence supports this, and what happens if it is wrong?",
+        "Does the answer sound confident?",
+        "Was the answer produced quickly?"
+      ],
+      "answer": 1,
+      "explanation": "Good critical thinking asks about evidence, error and consequences. Tone and speed do not prove that an AI answer is reliable."
+    }
+  ]
+}

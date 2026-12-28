@@ -1,0 +1,344 @@
+{
+  "slug": "computer-basics",
+  "title": "Computer and Web Basics for AI",
+  "area": "foundations",
+  "level": "beginner",
+  "minutes": 30,
+  "summary": "Learn the computer skills every AI learner needs: files and folders, the terminal, Python packages, JSON and CSV, web requests, APIs and safe secrets.",
+  "prerequisites": [],
+  "whyItMatters": [
+    "Every AI project eventually touches a computer. You will download a dataset, open a folder, run a script, read an error message, install a package or call a web API. None of those steps requires a computer science degree, but they can feel impossible if nobody has shown you what a path, a terminal or a JSON file actually is. Learning these basics removes a huge amount of friction and lets you spend your energy on the AI ideas instead of fighting your computer.",
+    "AI work is also data work. Files are where data lives, and formats such as CSV and JSON are how data travels between tools. Most models and libraries expect clean, well-structured input. If you know how rows and columns differ from keys and values, and how a web request returns data from a server, you can follow tutorials and debug real projects much more easily. These skills are not side quests. They are the everyday language of building with AI.",
+    "This lesson is written for a complete beginner. You do not need to memorize every command. The goal is to recognize the main pieces, try a few safe examples and build a mental map. When something goes wrong later, you will know where to look: the file path, the environment, the request, the response or the error message. Those small habits turn a confusing machine into a predictable tool."
+  ],
+  "simple": [
+    "A **file** is a named container of data on your computer, such as a photo, a Python script or a spreadsheet. A **folder** groups files together, and folders can sit inside other folders. The **path** is the full address of a file, like `C:\\Users\\Alex\\ai-course\\data\\scores.csv` on Windows or `/home/alex/ai-course/data/scores.csv` on macOS and Linux. The ending after the last dot is the **extension**. It hints at the file type: `.py` for Python code, `.csv` for comma-separated data, `.json` for structured text and `.png` for an image.",
+    "A **text file** stores characters in a standard encoding, usually UTF-8. You can open it in a code editor and read it. Code, CSV and JSON files are text files, even if they contain thousands of lines. A photo or video is binary data, which looks like gibberish in a text editor. Use a code editor such as Visual Studio Code for code and data, not a word processor like Microsoft Word, because word processors add hidden formatting that breaks code and data files. Keep projects in a dedicated folder so you always know where your files are.",
+    "The **terminal** is a text way to run commands. Instead of clicking icons, you type a command and press Enter. The terminal always has a current folder, called the working directory. `pwd` prints that folder. `ls` lists its files on macOS and Linux; on Windows PowerShell `ls` and `dir` both work. `cd folder-name` moves into a folder, and `cd ..` moves up one level. `mkdir new-folder` creates a folder. Read these commands as directions in a building: where am I, what is here, and where do I want to go?",
+    "A **program** is a set of instructions that turns inputs into outputs. You write code in a code editor, save it in a file and run it with another program called an **interpreter** or **runtime**. Python code is usually run with `python file.py`. JavaScript runs in a browser or with Node.js. When the program prints something, the terminal shows it. When it fails, the terminal shows an **error message** with a file name and line number. Errors are not proof that you are bad at coding. They are clues about what the computer expected and what it could not find or do.",
+    "Python does not store all packages in one giant pile. A **virtual environment** is a private folder of packages for one project. A common pattern is `python -m venv .venv`, then activating it, then installing libraries with `pip install`. Activating on Windows PowerShell uses `.venv\\Scripts\\Activate.ps1`; on macOS or Linux it uses `source .venv/bin/activate`. Packages are reusable code written by other people. A `requirements.txt` file lists the packages a project needs, so another person can install the same set. Keeping environments per project prevents version clashes.",
+    "Two data formats appear everywhere in AI. **CSV** is a plain-text table: each line is a row and commas separate the columns, with a header row naming them. It is easy to open in a spreadsheet and easy to read with Python. **JSON** is structured text built from keys and values, lists and nested objects, like `{\"name\": \"Ada\", \"score\": 91, \"topics\": [\"math\", \"python\"]}`. JSON is the common language of web APIs and configuration files. CSV is good for tables; JSON is good for nested, labeled data. Both are text, both can be edited carefully, and both can be broken by a missing comma or quote.",
+    "The web runs on a simple conversation. Your browser or script is the **client**. It sends an **HTTP request** to a server, the computer that hosts a website or service. The server sends back a **response** with a status code and often a body. `GET` asks for data, like loading a page or fetching a list of topics. `POST` sends new data, like submitting a form. Status codes tell you what happened: `200` means OK, `201` means created, `400` means the request was bad, `401` or `403` means authentication or permission failed, `404` means not found and `500` means the server had a problem. HTTPS is the encrypted version of HTTP.",
+    "An **API** is a documented way for one program to ask another program for data or actions. For example, a weather API might accept a city name and return temperature and forecast data as JSON. You send a request to an **endpoint**, often with headers and sometimes an **API key** that identifies your account. A typical flow is: build the URL, send a request, check the status code and parse the JSON body. Python's built-in `urllib.request` or the popular `requests` package can do this. Public demo APIs such as JSONPlaceholder are useful for practice because they need no account.",
+    "Some information must never be shared. Passwords, API keys, access tokens and private user data are **secrets**. Do not type them directly into code that you might share or upload. Store them in environment variables, often inside a local `.env` file that is ignored by Git, or in a secret manager on a server. **Git** is a version-control tool that records snapshots of a project over time. A **commit** saves a snapshot, and GitHub hosts repositories for sharing and collaboration. A `.gitignore` file tells Git which files to skip, such as `.venv`, large datasets, `.env` and API keys. Git is a safety net for code, not a backup service for passwords or private data.",
+    "Troubleshooting is a skill you can practice. First, read the error message from the bottom upward: the last line often names the error, and a line above shows the file and line number. Check the working directory and file path. Confirm the package is installed in the environment you are actually using. Change one thing at a time and run again. Search for the exact error text without including any secrets. Use small examples before adding complexity. Keep a few notes about commands that worked. This calm routine solves most beginner problems faster than random guessing."
+  ],
+  "deep": [
+    "### What actually happens when code runs\n\nWhen you run a Python script, the interpreter reads the file, checks the syntax and then executes statements from top to bottom. It keeps variables in memory, calls functions and talks to the operating system when asked to open a file, connect to the network or start another program. A traceback tells you where execution stopped. Read the last line first, because it names the error type and a short message. Then look at the file and line just above it. A `FileNotFoundError` usually means the path is wrong or the terminal is in a different folder. A `ModuleNotFoundError` usually means a package is missing from the active environment. A `SyntaxError` points near the line where the structure of the code broke, sometimes just after the real mistake.\n\nYou can run a few quick checks to locate the problem. `pwd` shows your current folder. `python --version` shows which Python is active. `python -c \"import sys; print(sys.executable)\"` prints the exact interpreter being used. In Python, `import os; print(os.getcwd())` prints the working directory. If a relative path like `data/scores.csv` fails, check that the file is inside the current directory. Robust scripts often build paths from the script's own location or accept a path as an argument. The main idea is that code, files and the terminal all have a location, and many errors come from a mismatch between them.",
+    "### Files, paths and formats\n\nA path can be absolute or relative. An absolute path starts from the root of the drive or filesystem. A relative path starts from the current working directory. In a project, use relative paths that match the folder structure, such as `data/raw/scores.csv`, and keep a simple layout like `data/` for datasets, `notebooks/` for experiments, `src/` for reusable code and `README.md` for instructions. Avoid spaces in important folder names when you first start, because spaces need quoting in the terminal. If a path does contain spaces, wrap it in quotes: `cd \"My AI Project\"`.\n\nCSV and JSON are both text, but they serve different shapes of data. CSV is best when every row has the same columns, like a spreadsheet. Watch out for commas inside text fields, missing values and encoding issues. The Python `csv` module handles quoting correctly. JSON handles nested structures: an object maps keys to values, and a list holds ordered items. It is ideal for API responses and settings. In Python, turn JSON text into objects with `json.loads(text)` and turn a Python object back into JSON with `json.dumps(data)`. When a dataset is large, do not open it in a word processor; use a proper editor or a library such as pandas. Always keep a copy of raw data before cleaning it.",
+    "### The web is a request and a response\n\nWhen you visit a page or call an API, a client opens a connection to a server and sends a request with a method, a path, headers and sometimes a body. The path identifies the resource, such as `/api/topics/ai-literacy`. Headers carry metadata: the format you accept, authentication details or a user agent. A GET request normally has no body. A POST request sends data, often as JSON, with a header like `Content-Type: application/json`. The server handles the request and replies with a status code, response headers and a body. The body may be HTML, JSON, an image or an error message.\n\nGood clients check the status before trusting the body. A response with status 200 might still contain an error message inside JSON, so read the structure. A response with status 429 means you are sending requests too quickly; slow down and respect the API's rate limits. Never assume a request succeeded just because the program did not crash. APIs usually document required headers, query parameters, limits and authentication. Follow that documentation and test with a single small request before looping over hundreds of items. Treat data from the internet as untrusted input until you validate it.",
+    "### Secrets, Git and safe habits\n\nAn API key is like a password for a service. If it leaks, someone else can use your quota or access your data. Keep secrets in environment variables, not in source code. A local `.env` file is convenient for development, but it must be ignored by Git. On a server, use the hosting platform's environment settings or a secret manager. If a key is ever exposed, revoke it and create a new one; deleting the line from code is not enough because it may remain in Git history. Also avoid printing secrets to logs or pasting them into chat tools.\n\nGit gives you a history of your project. `git status` shows what changed, `git add` stages changes, `git commit -m \"message\"` saves a snapshot locally and `git push` sends commits to a remote such as GitHub. A `.gitignore` entry such as `.env`, `.venv/` or `data/private/` keeps sensitive or bulky files out of the repository. Commit often with clear messages, but review what you are about to commit. Git is excellent for source code and small text files. Large datasets, model files and private information usually belong elsewhere, such as a data storage service or a shared drive with proper access controls.",
+    "### A practical troubleshooting routine\n\nWhen something fails, pause and gather evidence. Read the exact error, note the file and line, and check whether the problem is about code, data, environment or network. Try the smallest possible example: can you import the package, open the file or call the endpoint once? Print intermediate values to see what the program actually received. Check that you are editing and running the same file, especially when your editor has multiple folders open. Restart the terminal or server after changing environment variables. Look at the official documentation for the library version you installed, because old tutorials may use functions that have changed.\n\nAsk for help with a clear package: what you tried, what you expected, what actually happened and the full error text with secrets removed. A short reproducible example gets better answers than a vague description. Finally, write down the fix in your notes. Most beginners encounter the same five or six problems repeatedly: wrong folder, wrong environment, missing package, typo, invalid JSON or a failed request. Once you recognize those patterns, computers become much less mysterious and much more useful for learning AI."
+  ],
+  "workedExample": {
+    "title": "Fetch a JSON record with Python and read its fields",
+    "scenario": "You want to practice calling a web API from Python. JSONPlaceholder is a free demo service that returns sample data without an API key. The goal is to send one HTTPS request, check that it succeeded, parse the JSON response and print two fields. This pattern appears again and again when connecting AI scripts to real services.",
+    "steps": [
+      "Open a terminal in your project folder and confirm the Python interpreter is available before writing code.",
+      "Write a short Python script that builds the URL for one sample record and sends a GET request with urllib.",
+      "Check the HTTP status code first so you know the server actually returned the resource.",
+      "Decode the response bytes as UTF-8 text and parse it with json.loads to turn it into a Python dictionary.",
+      "Read keys such as title and completed, print them and notice how a missing key would raise a KeyError if you used square brackets."
+    ],
+    "code": {
+      "language": "python",
+      "content": "import json\nfrom urllib.request import urlopen\n\nurl = \"https://jsonplaceholder.typicode.com/todos/1\"\n\nwith urlopen(url, timeout=15) as response:\n    status = response.status\n    body = response.read().decode(\"utf-8\")\n\nprint(\"Status:\", status)\ndata = json.loads(body)\nprint(\"Title:\", data.get(\"title\"))\nprint(\"Completed:\", data.get(\"completed\"))\n# Status: 200\n# Title: delectus aut autem\n# Completed: False"
+    },
+    "result": "The script prints a 200 status and two fields from the returned JSON object. Notice the separate steps: request, status check, decode, parse and read. If the URL were wrong, the request would fail before parsing. If the server returned HTML instead of JSON, `json.loads` would raise an error and you would inspect the body to see why. This small flow is the foundation of working with AI APIs, downloading evaluation data and calling your own app's endpoints."
+  },
+  "exercise": {
+    "prompt": "Part 1: In your project folder, use the terminal to print the current directory, list its files, create a folder named `practice`, move into it and confirm you are there. Then move back up one level.\n\nPart 2: Parse the JSON record in the starter code with Python, print the lesson title, the number of topics and the first topic. Then change the JSON to include a typo such as a missing comma and run it again. Read the error message and write one sentence explaining what broke.",
+    "starterCode": {
+      "language": "python",
+      "content": "import json\n\nraw = '{\"title\": \"AI literacy\", \"minutes\": 25, \"topics\": [\"data\", \"models\", \"evaluation\"]}'\n\ndata = json.loads(raw)\n\n# TODO: print the title, how many topics there are, and the first topic\n"
+    },
+    "hints": [
+      "Use `pwd`, `ls` and `mkdir practice` in the terminal, then `cd practice` and `cd ..` to return.",
+      "After `data = json.loads(raw)`, `data` is a dictionary. Use `data[\"title\"]`, `len(data[\"topics\"])` and `data[\"topics\"][0]`.",
+      "When you break the JSON, the error usually says `JSONDecodeError` and shows the position near the missing comma or quote."
+    ],
+    "solution": "Part 1: one possible session on macOS or Linux is `pwd`, `ls`, `mkdir practice`, `cd practice`, `cd ..`. On Windows PowerShell, `pwd`, `ls`, `mkdir practice`, `cd practice`, `cd ..` work as well. The important part is noticing that the working directory changes after `cd`.\n\nPart 2 solution code:\n\n```python\nimport json\n\nraw = '{\"title\": \"AI literacy\", \"minutes\": 25, \"topics\": [\"data\", \"models\", \"evaluation\"]}'\ndata = json.loads(raw)\n\nprint(data[\"title\"])\nprint(len(data[\"topics\"]))\nprint(data[\"topics\"][0])\n```\n\nIt prints `AI literacy`, `3` and `data`. If you remove a comma between two JSON fields, Python raises `json.JSONDecodeError` because the text is no longer valid JSON. The error points to the position where the parser lost track. Fixing the punctuation fixes the program; the code itself did not need to change."
+  },
+  "mistakes": [
+    "Editing code or data files in a word processor that adds hidden formatting. Use a plain-text code editor instead.",
+    "Running a command from the wrong folder and wondering why a file cannot be found. Check the working directory with `pwd` or `ls` first.",
+    "Installing packages without knowing which Python environment is active, so a script cannot find a library that appears to be installed.",
+    "Putting API keys, passwords or private data directly into code and then sharing or committing the file.",
+    "Treating valid JSON as forgiving. One missing comma, quote or closing bracket can break the entire file.",
+    "Ignoring the HTTP status code and trying to parse an error page as if it were successful JSON.",
+    "Fear of error messages. Most errors are ordinary clues about a path, package, typo or input problem, not evidence that you cannot learn."
+  ],
+  "diagram": "flowchart LR\n  A[You or a script] --> B[Files and data]\n  B --> C[Python or app code]\n  C --> D{Works?}\n  D -->|yes| E[Output or file saved]\n  D -->|no| F[Read traceback and check paths]\n  F --> C",
+  "diagramCaption": "Most computer work is a small loop: run code on files or data, check the output, read any error and make one fix at a time.",
+  "visualSteps": [
+    {
+      "title": "Your project is a folder tree",
+      "description": "A project folder keeps related files together. Paths describe where something lives, and the working directory is the folder where your current command runs.",
+      "diagram": "flowchart TB\n  A[ai-project folder] --> B[data folder]\n  A --> C[src folder]\n  A --> D[README.md]\n  B --> E[scores.csv]\n  B --> F[config.json]\n  C --> G[main.py]"
+    },
+    {
+      "title": "The web is a request and a response",
+      "description": "A browser or Python script sends an HTTP request to a server and receives a status code plus a body, often JSON. Check the status before using the data.",
+      "diagram": "flowchart LR\n  A[Browser or Python script] -->|HTTPS GET| B[Web server]\n  B -->|status and JSON| A\n  B --> C[Database or files]"
+    },
+    {
+      "title": "Write, run, read, fix",
+      "description": "Coding is a short repeating cycle. Save your file, run it in the terminal, read the output or error and change one thing before running again.",
+      "diagram": "flowchart LR\n  A[Edit code in editor] --> B[Run python file.py]\n  B --> C{Output or error}\n  C -->|error| D[Read the last line]\n  D --> A\n  C -->|works| E[Save result or commit]"
+    }
+  ],
+  "glossary": [
+    {
+      "term": "File",
+      "definition": "A named container of data on a computer, such as a script, image, dataset or configuration file."
+    },
+    {
+      "term": "Folder",
+      "definition": "A container used to group files and other folders on a computer."
+    },
+    {
+      "term": "Path",
+      "definition": "The location of a file or folder, written as a sequence of folder names such as `data/scores.csv`."
+    },
+    {
+      "term": "Extension",
+      "definition": "The letters after the final dot in a file name, such as `.py` or `.json`, which usually indicate the file type."
+    },
+    {
+      "term": "Terminal",
+      "definition": "A text interface where you type commands to navigate folders and run programs."
+    },
+    {
+      "term": "Interpreter",
+      "definition": "A program that reads and runs code, such as the Python interpreter."
+    },
+    {
+      "term": "Virtual environment",
+      "definition": "An isolated folder of packages for a single project so different projects do not conflict."
+    },
+    {
+      "term": "Package",
+      "definition": "Reusable code that you install and import, such as `requests` or `pandas`."
+    },
+    {
+      "term": "Dependency",
+      "definition": "A package or library that your project needs in order to run."
+    },
+    {
+      "term": "CSV",
+      "definition": "A plain-text table format where rows are lines and columns are separated by commas."
+    },
+    {
+      "term": "JSON",
+      "definition": "A structured text format made of keys, values, lists and nested objects, widely used by APIs and configuration files."
+    },
+    {
+      "term": "API",
+      "definition": "A documented interface that lets one program request data or actions from another program."
+    },
+    {
+      "term": "HTTP",
+      "definition": "The protocol browsers and programs use to send requests and receive responses over the web."
+    },
+    {
+      "term": "Request",
+      "definition": "A message sent by a client to a server asking for a resource or sending data."
+    },
+    {
+      "term": "Response",
+      "definition": "The server's reply to a request, including a status code and usually a body."
+    },
+    {
+      "term": "Git",
+      "definition": "A version-control tool that records snapshots of a project so you can track changes and collaborate."
+    },
+    {
+      "term": "Environment variable",
+      "definition": "A named value stored by the operating system or hosting platform, often used for settings and secrets such as API keys."
+    }
+  ],
+  "resources": [
+    {
+      "title": "MDN: Learn web development",
+      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+      "type": "course",
+      "note": "A beginner-friendly guide to how web pages, files and browsers work, with clear explanations and exercises."
+    },
+    {
+      "title": "MDN: Overview of HTTP",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview",
+      "type": "docs",
+      "note": "Explains requests, responses, headers, methods and status codes in plain language."
+    },
+    {
+      "title": "MIT: The Missing Semester of Your CS Education",
+      "url": "https://missing.csail.mit.edu/",
+      "type": "course",
+      "note": "Practical lessons on the shell, scripting, version control and debugging that many beginners are never taught."
+    },
+    {
+      "title": "The Python Tutorial",
+      "url": "https://docs.python.org/3/tutorial/index.html",
+      "type": "docs",
+      "note": "The official beginner tutorial for Python syntax, data structures, modules and errors."
+    },
+    {
+      "title": "JSON introduction",
+      "url": "https://www.json.org/json-en.html",
+      "type": "docs",
+      "note": "A compact reference for JSON objects, arrays, values and syntax."
+    },
+    {
+      "title": "GitHub: Git and GitHub learning resources",
+      "url": "https://docs.github.com/en/get-started/start-your-journey/git-and-github-learning-resources",
+      "type": "tutorial",
+      "note": "Official starting points for learning version control and keeping your projects organized."
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "What does a file extension usually tell you?",
+      "choices": [
+        "How many copies of the file exist",
+        "The general type of the file, such as `.py` for Python",
+        "Who owns the computer",
+        "How fast the file will download"
+      ],
+      "answer": 1,
+      "explanation": "An extension like `.py`, `.csv` or `.json` hints at the file type and helps programs decide how to open it."
+    },
+    {
+      "id": "q2",
+      "question": "What does the terminal command `cd` do?",
+      "choices": [
+        "Deletes the current file",
+        "Changes the current working directory",
+        "Downloads a package",
+        "Copies a folder to the cloud"
+      ],
+      "answer": 1,
+      "explanation": "`cd` means change directory. It moves your terminal to another folder, and `cd ..` moves up one level."
+    },
+    {
+      "id": "q3",
+      "question": "Which format is built from keys and values and is common in API responses?",
+      "choices": [
+        "PNG",
+        "JSON",
+        "MP3",
+        "EXE"
+      ],
+      "answer": 1,
+      "explanation": "JSON uses keys and values, lists and nested objects. It is easy for programs to parse and is widely used by web APIs."
+    },
+    {
+      "id": "q4",
+      "question": "What does an HTTP status code of 404 mean?",
+      "choices": [
+        "The request succeeded",
+        "The server could not find the requested resource",
+        "The user's password was accepted",
+        "The response is encrypted"
+      ],
+      "answer": 1,
+      "explanation": "404 means not found. It usually points to a wrong URL or a resource that does not exist on the server."
+    },
+    {
+      "id": "q5",
+      "question": "What is an API?",
+      "choices": [
+        "A type of computer monitor",
+        "A documented way for programs to request data or actions from another program",
+        "A folder for storing photos",
+        "A programming language used only for AI"
+      ],
+      "answer": 1,
+      "explanation": "An API defines how one program can talk to another, including endpoints, request formats and responses."
+    },
+    {
+      "id": "q6",
+      "question": "Where should you keep an API key for a project?",
+      "choices": [
+        "In a public GitHub repository",
+        "In an environment variable or secret manager, outside shared code",
+        "In a comment at the top of your script",
+        "In the subject line of an email"
+      ],
+      "answer": 1,
+      "explanation": "API keys are secrets. Store them in environment variables or a secret manager and keep local `.env` files out of Git."
+    },
+    {
+      "id": "q7",
+      "question": "What does `pip install requests` do?",
+      "choices": [
+        "Creates a new database",
+        "Installs the requests package into the active Python environment",
+        "Deletes Python from the computer",
+        "Starts a web server automatically"
+      ],
+      "answer": 1,
+      "explanation": "`pip` installs Python packages. The package is installed into the environment that is currently active."
+    },
+    {
+      "id": "q8",
+      "question": "Why do projects use a virtual environment?",
+      "choices": [
+        "To make the screen brighter",
+        "To keep each project's packages isolated so versions do not conflict",
+        "To encrypt every file on the computer",
+        "To replace Git"
+      ],
+      "answer": 1,
+      "explanation": "A virtual environment gives each project its own set of packages. This prevents one project's libraries from breaking another's."
+    },
+    {
+      "id": "q9",
+      "question": "What is Git mainly used for?",
+      "choices": [
+        "Editing photos",
+        "Tracking versions of files and collaborating on code",
+        "Managing passwords",
+        "Sending emails"
+      ],
+      "answer": 1,
+      "explanation": "Git records snapshots of a project over time so you can review changes and work with others. It is not a secret manager."
+    },
+    {
+      "id": "q10",
+      "question": "What does HTTPS add to an HTTP connection?",
+      "choices": [
+        "It makes web pages load without a server",
+        "Encryption so data in transit is harder to read or tamper with",
+        "Automatic Python installation",
+        "A guarantee that every website is true"
+      ],
+      "answer": 1,
+      "explanation": "HTTPS encrypts the connection between client and server. It protects data in transit, though it does not guarantee that a site is honest."
+    },
+    {
+      "id": "q11",
+      "question": "What is a good first step when a Python script shows an error?",
+      "choices": [
+        "Reinstall the operating system",
+        "Read the error line and traceback to find the file, line and likely cause",
+        "Ignore it and keep changing random lines",
+        "Share the error publicly with all your API keys included"
+      ],
+      "answer": 1,
+      "explanation": "The traceback shows where the program stopped and usually names the error. Read it from the bottom upward and check the path or value involved."
+    },
+    {
+      "id": "q12",
+      "question": "Which description best fits a CSV file?",
+      "choices": [
+        "A binary video format",
+        "A plain-text table with rows and columns separated by commas",
+        "A type of encrypted API key",
+        "A programming language"
+      ],
+      "answer": 1,
+      "explanation": "CSV stores tabular data as text. Each line is usually a row, commas separate columns and the first row often contains column names."
+    }
+  ]
+}

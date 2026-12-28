@@ -42,6 +42,7 @@ export const limiters = {
   testStart: createRateLimiter({ windowMs: 60 * 1000, max: 20 }),
   submit: createRateLimiter({ windowMs: 60 * 1000, max: 30 }),
   roadmapWrite: createRateLimiter({ windowMs: 60 * 1000, max: 20 }),
+  studyTools: createRateLimiter({ windowMs: 60 * 1000, max: 60 }),
   adminWrite: createRateLimiter({ windowMs: 60 * 1000, max: 60 }),
 };
 

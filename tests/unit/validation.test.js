@@ -8,6 +8,8 @@ import {
   submitAnswersSchema,
   roadmapCreateSchema,
   disableLearnerSchema,
+  bookmarkSchema,
+  noteSchema,
   fieldErrors,
 } from '../../src/lib/validation.js';
 
@@ -121,5 +123,24 @@ describe('roadmapCreateSchema and disableLearnerSchema', () => {
   it('requires a boolean for disabled', () => {
     expect(disableLearnerSchema.safeParse({ disabled: true }).success).toBe(true);
     expect(disableLearnerSchema.safeParse({ disabled: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('bookmarkSchema and noteSchema', () => {
+  it('requires a boolean bookmark state', () => {
+    expect(bookmarkSchema.parse({ bookmarked: true }).bookmarked).toBe(true);
+    expect(bookmarkSchema.safeParse({ bookmarked: false }).success).toBe(true);
+    expect(bookmarkSchema.safeParse({ bookmarked: 'yes' }).success).toBe(false);
+  });
+
+  it('trims note text and allows an empty note to clear it', () => {
+    expect(noteSchema.parse({ body: '  remember this  ' }).body).toBe('remember this');
+    expect(noteSchema.parse({ body: '   ' }).body).toBe('');
+  });
+
+  it('rejects notes that are not text or exceed the limit', () => {
+    expect(noteSchema.safeParse({ body: 42 }).success).toBe(false);
+    expect(noteSchema.safeParse({ body: 'x'.repeat(5001) }).success).toBe(false);
+    expect(noteSchema.safeParse({ body: 'x'.repeat(5000) }).success).toBe(true);
   });
 });

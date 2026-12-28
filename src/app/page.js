@@ -2,13 +2,14 @@ import Link from 'next/link';
 import Logo from '@/components/Logo.jsx';
 import ThemeToggle from '@/components/ThemeToggle.jsx';
 import { AREAS } from '@/lib/areas.js';
+import { TOPIC_SEQUENCE } from '@/lib/curriculum.js';
 import { getCurrentUser } from '@/lib/session.js';
 import {
   IconArrowRight,
   IconCheck,
   IconClipboard,
   IconEye,
-  IconMap,
+  IconLayers,
   IconSearch,
   IconSparkles,
   IconTarget,
@@ -29,8 +30,8 @@ const STEPS = [
     text: 'Each test has 5 questions. You need 80% to pass. Every answer comes with a clear explanation.',
   },
   {
-    title: 'Follow a roadmap',
-    text: 'Pick a goal, like "Build a RAG app". We order the topics by prerequisites and track your progress.',
+    title: 'Follow a track or roadmap',
+    text: 'Start with a guided track, or pick a goal like "Build a RAG app". We order the lessons and track your progress.',
   },
 ];
 
@@ -46,9 +47,9 @@ const FEATURES = [
     text: 'Completion, scores, weak areas, a daily streak and the next best topic to study.',
   },
   {
-    icon: IconMap,
-    title: 'Private roadmaps',
-    text: 'Roadmaps are private by default. Share yours with a link when you want to.',
+    icon: IconLayers,
+    title: 'Guided tracks and roadmaps',
+    text: 'Follow a ready-made path, or build a private roadmap from a goal and share it with a link.',
   },
   {
     icon: IconSearch,
@@ -113,8 +114,8 @@ export default async function LandingPage() {
           </h1>
           <p className="lead">
             ORYNTIQ is a guided path for real understanding. Take a short entry quiz. Study
-            simple lessons with diagrams. Pass topic tests. Follow a roadmap from where you are to
-            where you want to be.
+            simple lessons with diagrams. Pass topic tests. Follow a guided track or build a
+            roadmap from where you are to where you want to be.
           </p>
           <div className={styles.heroActions}>
             <Link href={primaryHref} className="btn btn-primary btn-lg">
@@ -169,7 +170,7 @@ export default async function LandingPage() {
 
       <section className={styles.stats} aria-label="Platform highlights">
         <div className={styles.stat}>
-          <div className={styles.statValue}>26</div>
+          <div className={styles.statValue}>{TOPIC_SEQUENCE.length}</div>
           <div className={styles.statLabel}>In-depth topics</div>
         </div>
         <div className={styles.stat}>

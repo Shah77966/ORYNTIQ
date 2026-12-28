@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_MAX_LENGTH, normalizeNoteBody } from './study-tools.js';
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -96,6 +97,19 @@ export const roadmapUpdateSchema = z.object({
 
 export const disableLearnerSchema = z.object({
   disabled: z.boolean({ error: 'Value must be true or false.' }),
+});
+
+export const bookmarkSchema = z.object({
+  bookmarked: z.boolean({ error: 'Bookmark state must be true or false.' }),
+});
+
+export const noteSchema = z.object({
+  body: z.preprocess(
+    (value) => (typeof value === 'string' ? normalizeNoteBody(value) : value),
+    z
+      .string({ error: 'Note must be text.' })
+      .max(NOTE_MAX_LENGTH, { error: `Use ${NOTE_MAX_LENGTH} characters or fewer.` }),
+  ),
 });
 
 export function fieldErrors(error) {

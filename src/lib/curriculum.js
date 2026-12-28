@@ -1,4 +1,6 @@
 export const TOPIC_SEQUENCE = [
+  'ai-literacy',
+  'computer-basics',
   'math-basics',
   'python',
   'traditional-ai',

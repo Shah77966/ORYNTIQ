@@ -1,9 +1,17 @@
-import { IconBook, IconHome, IconMap, IconShield, IconTarget } from './icons.jsx';
+import {
+  IconBook,
+  IconHome,
+  IconLayers,
+  IconMap,
+  IconShield,
+  IconTarget,
+} from './icons.jsx';
 
 export function getNavLinks(user) {
   if (!user) return [];
   const links = [
     { href: '/dashboard', label: 'Dashboard', icon: IconHome },
+    { href: '/tracks', label: 'Tracks', icon: IconLayers },
     { href: '/topics', label: 'Topics', icon: IconBook },
     { href: '/roadmaps', label: 'Roadmaps', icon: IconMap },
     { href: '/entry-quiz', label: 'Entry quiz', icon: IconTarget },
@@ -18,6 +26,7 @@ export function getBottomLinks(user) {
   if (!user) return [];
   return [
     { href: '/dashboard', label: 'Home', icon: IconHome },
+    { href: '/tracks', label: 'Tracks', icon: IconLayers },
     { href: '/topics', label: 'Topics', icon: IconBook },
     { href: '/roadmaps', label: 'Roadmaps', icon: IconMap },
     { href: '/entry-quiz', label: 'Quiz', icon: IconTarget },

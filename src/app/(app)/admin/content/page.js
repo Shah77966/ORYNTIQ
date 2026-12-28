@@ -150,7 +150,7 @@ export default async function AdminContentPage() {
         </div>
         {missing.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            All 26 curriculum topics are seeded.
+            All {topics.length} curriculum topics are seeded.
           </p>
         ) : (
           <ul className={styles.missingList}>

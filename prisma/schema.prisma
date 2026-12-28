@@ -34,6 +34,8 @@ model User {
   progress      TopicProgress[]
   study         StudyActivity[]
   roadmaps      Roadmap[]
+  bookmarks     Bookmark[]
+  notes         LessonNote[]
 
   @@index([role])
 }
@@ -73,6 +75,8 @@ model Topic {
   progress      TopicProgress[]
   study         StudyActivity[]
   roadmapItems  RoadmapItem[]
+  bookmarks     Bookmark[]
+  notes         LessonNote[]
 
   @@index([area])
   @@index([status])
@@ -173,6 +177,32 @@ model StudyActivity {
 
   @@unique([userId, topicId, day])
   @@index([userId, day])
+}
+
+model Bookmark {
+  userId    String
+  topicId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicId])
+  @@index([topicId])
+}
+
+model LessonNote {
+  userId    String
+  topicId   String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicId])
+  @@index([topicId])
 }
 
 model Roadmap {

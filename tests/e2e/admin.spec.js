@@ -94,7 +94,7 @@ test.describe('admin access control and learner management', () => {
         ]),
       );
     });
-    expect(stats['Published lessons']).toBe('26');
+    expect(stats['Published lessons']).toBe('28');
     expect(stats['Draft lessons']).toBe('0');
 
     await adminPage.goto('/admin/learners');
@@ -152,7 +152,7 @@ test.describe('admin access control and learner management', () => {
     await expect(adminPage.getByRole('heading', { name: 'Content', level: 1 })).toBeVisible();
     await expect(
       adminPage.locator('section[aria-labelledby="admin-content-list-title"] tbody tr'),
-    ).toHaveCount(26);
+    ).toHaveCount(28);
 
     expect(errors).toEqual([]);
     expect(adminErrors).toEqual([]);

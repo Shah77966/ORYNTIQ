@@ -16,7 +16,7 @@ test.describe('learner journey', () => {
     await closeDb();
   });
 
-  test('entry quiz, lesson study, topic tests, roadmap and public sharing', async ({
+  test('entry quiz, guided tracks, lesson study, topic tests, roadmap and public sharing', async ({
     page,
     browser,
   }) => {
@@ -26,7 +26,8 @@ test.describe('learner journey', () => {
     const name = 'Journey Learner';
 
     await signUpViaUi(page, { name, email });
-    await expect(page.getByText('0 / 26', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 / 28', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Browse tracks' })).toBeVisible();
     const userId = await findUserId(email);
     expect(userId).toBeTruthy();
 
@@ -46,7 +47,7 @@ test.describe('learner journey', () => {
       timeout: 15000,
     });
     await expect(page.getByText('Recommended starting topic:')).toBeVisible();
-    await expect(page.locator('a[href="/topics/math-basics"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/topics/ai-literacy"]').first()).toBeVisible();
 
     await page.goto('/entry-quiz');
     await expect(page.getByRole('heading', { name: 'You scored 0%', level: 2 })).toBeVisible();
@@ -54,14 +55,14 @@ test.describe('learner journey', () => {
 
     await page.goto('/topics');
     await expect(page.getByRole('heading', { name: 'Topics', level: 1 })).toBeVisible();
-    await expect(page.getByText('Showing 26 of 26 topics')).toBeVisible();
+    await expect(page.getByText('Showing 28 of 28 topics')).toBeVisible();
     await page.fill('#topic-search', 'convolution');
     await expect(page.locator('a[href="/topics/cnns"]').first()).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).first().click();
     await page.getByRole('button', { name: 'Agents & Tools' }).click();
-    await expect(page.getByText('Showing 5 of 26 topics')).toBeVisible();
+    await expect(page.getByText('Showing 5 of 28 topics')).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).first().click();
-    await expect(page.getByText('Showing 26 of 26 topics')).toBeVisible();
+    await expect(page.getByText('Showing 28 of 28 topics')).toBeVisible();
 
     const transformersTitle = await getTopicTitle('transformers');
     expect(transformersTitle).toBeTruthy();
@@ -145,7 +146,93 @@ test.describe('learner journey', () => {
     await passTopicTest('transformers');
 
     await page.goto('/dashboard');
-    await expect(page.getByText('2 / 26', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 / 28', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Browse tracks' })).toBeVisible();
+
+    const literacyTitle = await getTopicTitle('ai-literacy');
+    expect(literacyTitle).toBeTruthy();
+    await page.goto('/tracks');
+    await expect(page.getByRole('heading', { name: 'Guided tracks', level: 1 })).toBeVisible();
+    await expect(page.getByText('1 of 6 lessons complete')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Continue track: Start from zero' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'View all lessons: Start from zero' }).click();
+    await expect(page.getByRole('heading', { name: 'Start from zero', level: 1 })).toBeVisible();
+    await expect(page.getByText('1 of 6 lessons complete (17%)')).toBeVisible();
+    const trackLessonOrder = await page
+      .locator('section[aria-labelledby="track-lessons-title"] ol > li')
+      .evaluateAll((items) =>
+        items.map((item) =>
+          item.querySelector('a[href^="/topics/"]')?.getAttribute('href') ?? null,
+        ),
+      );
+    expect(trackLessonOrder).toEqual([
+      '/topics/ai-literacy',
+      '/topics/computer-basics',
+      '/topics/math-basics',
+      '/topics/python',
+      '/topics/traditional-ai',
+      '/topics/machine-learning',
+    ]);
+    await page.getByRole('link', { name: `Open lesson: ${literacyTitle}` }).click();
+    await expect(page.getByRole('heading', { name: literacyTitle, level: 1 })).toBeVisible();
+    await expect(page.getByText('Lesson 1 of 28', { exact: true })).toBeVisible();
+    const lessonOutline = page.locator('nav[aria-label="On this page"]');
+    await expect(lessonOutline).toBeVisible();
+    await expect(lessonOutline.getByRole('link', { name: 'Glossary' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Previous lesson/ })).toHaveCount(0);
+    const bookmarkButton = page.getByRole('button', { name: 'Bookmark', exact: true });
+    await expect(bookmarkButton).toHaveAttribute('aria-pressed', 'false');
+    await bookmarkButton.click();
+    await expect(page.getByRole('button', { name: 'Bookmarked', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByText('No note yet', { exact: true })).toBeVisible();
+    const noteText = 'AI is a tool for thinking, not a replacement for thinking.';
+    await page.getByLabel('Write a note').fill(noteText);
+    await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page.getByText('Note saved', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole('button', { name: 'Bookmarked', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Write a note')).toHaveValue(noteText);
+    const nextLessonLink = page.locator(
+      'nav[aria-label="Lesson navigation"] a[href="/topics/computer-basics"]',
+    );
+    await expect(nextLessonLink).toBeVisible();
+    await expect
+      .poll(() => page.locator('figure [role="img"]').count(), { timeout: 20000 })
+      .toBeGreaterThanOrEqual(4);
+    await expect(page.locator('figure [role="note"]')).toHaveCount(0);
+    await nextLessonLink.click();
+    await expect(
+      page.getByRole('heading', { name: 'Computer and Web Basics for AI', level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.locator('nav[aria-label="Lesson navigation"] a[href="/topics/ai-literacy"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('nav[aria-label="Lesson navigation"] a[href="/topics/math-basics"]'),
+    ).toBeVisible();
+
+    await page.goto('/dashboard');
+    const savedLessons = page.locator('section[aria-labelledby="saved-lessons-title"]');
+    await expect(savedLessons.getByRole('link', { name: literacyTitle })).toBeVisible();
+    await expect(savedLessons.getByText('Has note', { exact: true })).toBeVisible();
+
+    await page.goto('/topics/traditional-ai');
+    const refresher = page.locator('section[aria-labelledby="quick-refresher"]');
+    await expect(refresher).toBeVisible();
+    await expect(refresher.getByRole('heading', { name: 'Quick refresher' })).toBeVisible();
+    await expect(refresher.getByText('1 of 1 passed', { exact: true })).toBeVisible();
+    await expect(refresher.getByText('Passed', { exact: true })).toBeVisible();
+    await expect(
+      refresher.getByRole('link', { name: `Review prerequisite: ${await getTopicTitle('math-basics')}` }),
+    ).toBeVisible();
 
     await page.goto('/roadmaps');
     await expect(page.getByRole('heading', { name: 'Roadmaps', level: 1 })).toBeVisible();

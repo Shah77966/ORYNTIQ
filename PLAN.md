@@ -2,7 +2,7 @@
 
 ## 1. Product summary
 
-A web app that teaches AI from first principles to production. Learners take an entry quiz, study short lessons in very simple English, run topic tests, follow goal-based roadmaps and track progress. Admins manage learners and content.
+A web app that teaches AI from first principles to production. Learners start with AI literacy and computer basics, take an entry quiz, follow guided tracks or goal-based roadmaps, study short lessons in very simple English, bookmark lessons, keep private notes, run topic tests and track progress. Admins manage learners and content.
 
 Pinned stack (checked on npm registry, Dec 2026):
 
@@ -31,7 +31,7 @@ Pinned stack (checked on npm registry, Dec 2026):
 │   └── migrations/
 ├── content/
 │   ├── goals.json
-│   └── topics/<slug>.json           (26 topics, schema-validated)
+│   └── topics/<slug>.json           (28 topics, schema-validated)
 ├── scripts/
 │   ├── seed.mjs                     (content + admin user; idempotent)
 │   ├── check-content.mjs            (schema, word counts, quiz counts, DAG)
@@ -45,6 +45,7 @@ Pinned stack (checked on npm registry, Dec 2026):
 │   │   ├── (app)/layout.js          (app shell: sidebar desktop, top/bottom nav mobile)
 │   │   ├── (app)/dashboard/page.js
 │   │   ├── (app)/entry-quiz/page.js
+│   │   ├── (app)/tracks/page.js, tracks/[id]/page.js
 │   │   ├── (app)/topics/page.js, topics/[slug]/page.js, topics/[slug]/test/page.js
 │   │   ├── (app)/roadmaps/page.js, roadmaps/[id]/page.js  (detail also serves public links)
 │   │   ├── (app)/admin/page.js, learners/page.js, learners/[id]/page.js,
@@ -76,6 +77,10 @@ Pinned stack (checked on npm registry, Dec 2026):
 │       ├── grading.js               (pure grading, entry quiz scoring, recommendation)
 │       ├── roadmap.js               (pure DAG validation + Kahn ordering, progress)
 │       ├── progress.js              (pure streak, weak areas, next topic)
+│       ├── tracks.js                (guided-track definitions and pure progress logic)
+│       ├── track-queries.js         (server data access for guided tracks)
+│       ├── lesson-page.js           (lesson position and prerequisite refresher helpers)
+│       ├── study-tools.js           (bookmark/note helpers and note limit)
 │       ├── csv.js                   (CSV escaping + formula-injection guard)
 │       └── queries.js               (server data access for pages)
 └── tests/
@@ -98,6 +103,8 @@ Enums: `Role { LEARNER ADMIN }`, `TopicStatus { DRAFT PUBLISHED }`.
 | EntryAttempt | id, userId, startedAt, submittedAt?, score?, questionIds String[], answers Int[], areas Json?, strongAreas String[], weakAreas String[], recommendedSlug? | Entry quiz across all areas; "I don't know" = -1. |
 | TopicProgress | userId, topicId (@@id), viewedAt?, completedAt?, bestScore Int?, lastScore Int?, attempts Int | completed when a test is passed (score >= 80). |
 | StudyActivity | userId, topicId, day "YYYY-MM-DD" (UTC), seconds Int, @@unique([userId, topicId, day]) | Heartbeat from topic page; capped per request; basis for time spent and streak. |
+| Bookmark | userId, topicId (@@id), createdAt | Private saved-lesson marker; shown on the dashboard Saved lessons list. Cascades with user/topic deletion. |
+| LessonNote | userId, topicId (@@id), body, createdAt, updatedAt | Private per-lesson note, up to 5,000 characters; blank save clears it. Cascades with user/topic deletion. |
 | Roadmap | id, ownerId, goalId, title, description, isPublic Boolean default false, createdAt, updatedAt | Private by default; readable by anyone only when shared. |
 | RoadmapItem | roadmapId, topicId (@@id), position Int | Ordered snapshot of the goal closure. |
 
@@ -118,6 +125,8 @@ Auth:
 
 Learner (session required):
 - `POST /api/study/heartbeat` `{slug, seconds}` → adds study time, marks topic viewed, updates `lastActiveAt`.
+- `POST /api/topics/[slug]/bookmark` `{bookmarked: boolean}` → idempotently adds/removes a private bookmark.
+- `PUT /api/topics/[slug]/note` `{body}` → trims and saves a private note (max 5,000 characters); an empty body deletes it.
 - `POST /api/entry-quiz` → sanitized questions (2 per area), attempt id.
 - `POST /api/entry-quiz/[id]/submit` `{answers:[{questionId, choice|null}]}` → score, areas, weak/strong, recommended topic, explanations.
 - `POST /api/topics/[slug]/test` → sanitized 5-question test (answers/explanations stripped), excludes previous attempt's questions, attempt id.
@@ -142,7 +151,7 @@ Admin (role ADMIN checked on server):
 - `/content/topics/*.json` validated by Zod. Required: why it matters, simple + deep explanation (>= 1200 words total), worked example, code exercise with hints and solution, >= 4 common mistakes, diagram, >= 1 visual step (mermaid + text), prerequisites, glossary (>= 5 terms), 3–6 verified HTTPS resource links, >= 10 quiz questions with explanations.
 - Language: very simple English, short sentences, each technical word explained at first use and added to the glossary.
 - Links: `scripts/check-links.mjs` opens every URL and reports status; only URLs returning 200 are kept.
-- Topics (26): math-basics, python, traditional-ai, machine-learning, neural-networks, cnns, rnn-lstm, transformers, llms, prompting, fine-tuning, vision-models, vlms, diffusion, embeddings, vector-databases, rag, mcp, tool-use, agents, agent-harness, orchestration, evaluation, inference-deployment, mlops, safety.
+- Topics (28): ai-literacy, computer-basics, math-basics, python, traditional-ai, machine-learning, neural-networks, cnns, rnn-lstm, transformers, llms, prompting, fine-tuning, vision-models, vlms, diffusion, embeddings, vector-databases, rag, mcp, tool-use, agents, agent-harness, orchestration, evaluation, inference-deployment, mlops, safety.
 - Areas (8): Foundations; Classic AI & ML; Deep Learning; LLMs & Prompting; Vision & Generative AI; Retrieval & RAG; Agents & Tools; Production & Safety.
 
 ## 7. Milestones (each ends with lint, unit tests, build, commit)
@@ -154,6 +163,8 @@ Admin (role ADMIN checked on server):
 5. **Admin panel**: learner list/detail (scores, weak areas, time, last activity), disable accounts, CSV export, content editing/publishing.
 6. **Remaining 23 topics** in small batches (3–4 per batch) with link checks, validation, quiz UI checks.
 7. **Security, tests, deployment**: CSP/headers review, unit tests (grading, roadmap, CSV, rate limit, validation), Playwright E2E (sign up, entry quiz, study, test, roadmap, admin access control, reset password via local SMTP), Docker Compose with Caddy HTTPS, CI workflow, README (setup, env, backup/restore, deploy).
+8. **Learner ease and on-ramp**: guided tracks pages and navigation, dashboard track entry point, On this page lesson outline, prerequisite Quick refresher cards with pass status, lesson position label, Previous/Next lesson navigation, `ai-literacy` and `computer-basics` lessons, `New to AI? Start here` goal, updated counts and tests.
+9. **Personal study tools**: private lesson bookmarks and notes with PostgreSQL migration, bookmark/note APIs, lesson-page bookmark toggle and note editor with save status, dashboard Saved lessons list with note markers, validation/helper tests and E2E persistence checks.
 
 ## 8. Verification strategy
 
