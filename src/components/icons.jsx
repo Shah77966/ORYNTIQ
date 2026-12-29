@@ -367,3 +367,20 @@ export function IconSliders(props) {
     </Svg>
   );
 }
+
+export function IconSpeaker(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4v-5Z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+    </Svg>
+  );
+}
+
+export function IconStop(props) {
+  return (
+    <Svg {...props}>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+    </Svg>
+  );
+}

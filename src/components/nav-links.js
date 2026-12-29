@@ -3,6 +3,7 @@ import {
   IconHome,
   IconLayers,
   IconMap,
+  IconRefresh,
   IconShield,
   IconTarget,
 } from './icons.jsx';
@@ -12,6 +13,7 @@ export function getNavLinks(user) {
   const links = [
     { href: '/dashboard', label: 'Dashboard', icon: IconHome },
     { href: '/tracks', label: 'Tracks', icon: IconLayers },
+    { href: '/practice', label: 'Practice', icon: IconRefresh },
     { href: '/topics', label: 'Topics', icon: IconBook },
     { href: '/roadmaps', label: 'Roadmaps', icon: IconMap },
     { href: '/entry-quiz', label: 'Entry quiz', icon: IconTarget },
@@ -27,6 +29,7 @@ export function getBottomLinks(user) {
   return [
     { href: '/dashboard', label: 'Home', icon: IconHome },
     { href: '/tracks', label: 'Tracks', icon: IconLayers },
+    { href: '/practice', label: 'Practice', icon: IconRefresh },
     { href: '/topics', label: 'Topics', icon: IconBook },
     { href: '/roadmaps', label: 'Roadmaps', icon: IconMap },
     { href: '/entry-quiz', label: 'Quiz', icon: IconTarget },

@@ -40,20 +40,15 @@ export async function POST(request) {
         update: { seconds: { increment: body.seconds } },
       });
 
-      const progress = await tx.topicProgress.findUnique({
+      await tx.topicProgress.upsert({
         where: { userId_topicId: { userId: user.id, topicId: topic.id } },
-        select: { viewedAt: true },
+        create: { userId: user.id, topicId: topic.id, viewedAt: now },
+        update: {},
       });
-      if (!progress) {
-        await tx.topicProgress.create({
-          data: { userId: user.id, topicId: topic.id, viewedAt: now },
-        });
-      } else if (!progress.viewedAt) {
-        await tx.topicProgress.update({
-          where: { userId_topicId: { userId: user.id, topicId: topic.id } },
-          data: { viewedAt: now },
-        });
-      }
+      await tx.topicProgress.updateMany({
+        where: { userId: user.id, topicId: topic.id, viewedAt: null },
+        data: { viewedAt: now },
+      });
 
       await tx.user.update({ where: { id: user.id }, data: { lastActiveAt: now } });
       return { totalTodaySeconds: activity.seconds };

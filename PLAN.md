@@ -101,10 +101,11 @@ Enums: `Role { LEARNER ADMIN }`, `TopicStatus { DRAFT PUBLISHED }`.
 | QuizQuestion | id, topicId, stableId, question, choices Json, answer Int, explanation, @@unique([topicId, stableId]) | Never sent to clients with `answer`/`explanation` before submission. |
 | TestAttempt | id, userId, topicId, startedAt, submittedAt?, passed?, score?, correctCount?, totalCount?, questionIds String[], answers Int[], points Json? (details) | `questionIds` = DB ids served; answers = chosen indexes (-1 = unanswered). Graded on server. |
 | EntryAttempt | id, userId, startedAt, submittedAt?, score?, questionIds String[], answers Int[], areas Json?, strongAreas String[], weakAreas String[], recommendedSlug? | Entry quiz across all areas; "I don't know" = -1. |
-| TopicProgress | userId, topicId (@@id), viewedAt?, completedAt?, bestScore Int?, lastScore Int?, attempts Int | completed when a test is passed (score >= 80). |
+| TopicProgress | userId, topicId (@@id), viewedAt?, completedAt?, bestScore Int?, lastScore Int?, attempts Int, lastMode?, lastSection?, lastVisualStep Int?, lastPositionAt? | completed when a test is passed (score >= 80). Resume fields remember the last read section or visual step. |
 | StudyActivity | userId, topicId, day "YYYY-MM-DD" (UTC), seconds Int, @@unique([userId, topicId, day]) | Heartbeat from topic page; capped per request; basis for time spent and streak. |
 | Bookmark | userId, topicId (@@id), createdAt | Private saved-lesson marker; shown on the dashboard Saved lessons list. Cascades with user/topic deletion. |
 | LessonNote | userId, topicId (@@id), body, createdAt, updatedAt | Private per-lesson note, up to 5,000 characters; blank save clears it. Cascades with user/topic deletion. |
+| PracticeReview | id, userId, questionId, dueAt, intervalIndex Int default -1, correctCount Int default 0, wrongCount Int default 0, lastReviewedAt?, createdAt, updatedAt, @@unique([userId, questionId]) | Spaced-review card for a learner/question. Wrong answers reschedule after 10 minutes; correct answers advance through 1, 3, 7, 14, 30 days. Cascades with user/question deletion. |
 | Roadmap | id, ownerId, goalId, title, description, isPublic Boolean default false, createdAt, updatedAt | Private by default; readable by anyone only when shared. |
 | RoadmapItem | roadmapId, topicId (@@id), position Int | Ordered snapshot of the goal closure. |
 
@@ -127,10 +128,13 @@ Learner (session required):
 - `POST /api/study/heartbeat` `{slug, seconds}` → adds study time, marks topic viewed, updates `lastActiveAt`.
 - `POST /api/topics/[slug]/bookmark` `{bookmarked: boolean}` → idempotently adds/removes a private bookmark.
 - `PUT /api/topics/[slug]/note` `{body}` → trims and saves a private note (max 5,000 characters); an empty body deletes it.
+- `PUT /api/topics/[slug]/resume` `{mode:'read', section}` | `{mode:'visual', visualStep}` -> upserts the learner's resume position (rate limited, validated section and clamped step).
+- `GET /api/practice/next` -> due practice card first, then an unseen published question prioritized by started topics and curriculum order; otherwise `{question:null, nextReview}`; sanitized without answer/explanation.
+- `POST /api/practice/answer` `{questionId, choice}` -> grades on the server, updates PracticeReview with the spaced-review schedule, returns correctness, correct answer, explanation, next review label and due/total stats.
 - `POST /api/entry-quiz` → sanitized questions (2 per area), attempt id.
 - `POST /api/entry-quiz/[id]/submit` `{answers:[{questionId, choice|null}]}` → score, areas, weak/strong, recommended topic, explanations.
 - `POST /api/topics/[slug]/test` → sanitized 5-question test (answers/explanations stripped), excludes previous attempt's questions, attempt id.
-- `POST /api/test-attempts/[id]/submit` `{answers:[{questionId, choice}]}` → score, passed (>=80), per-question explanation, updates progress.
+- `POST /api/test-attempts/[id]/submit` `{answers:[{questionId, choice}]}` → score, passed (>=80), per-question explanation, updates progress and seeds wrong answers into PracticeReview due in 10 minutes.
 - `GET /api/roadmaps`, `POST /api/roadmaps` `{goalId}` → build ordered closure from DAG. `GET|PATCH|DELETE /api/roadmaps/[id]` (owner; GET also public if `isPublic`; PATCH `{isPublic}`).
 
 Admin (role ADMIN checked on server):
@@ -145,6 +149,9 @@ Admin (role ADMIN checked on server):
 - Roadmaps: closure = goal topics + all transitive prerequisites. Kahn topological sort, priority = topic seed order. Unknown topic or cycle → typed error; seed and content check fail on cycles. Progress = completed items / total items; next item = first not completed in order.
 - Streak: consecutive UTC days with study activity, ending today or yesterday.
 - Weak areas (dashboard/admin): areas whose average best test score is below 80% among attempted topics; entry-quiz weak areas shown until tests exist.
+- Lesson resume: read mode saves the visible section (scroll offset 140px, debounced 500ms); visual mode saves the clamped step index (debounced 250ms), flushed on pagehide/visibility/unmount. Resume banner or `?resume=1` restores position; dashboard Continue lesson shows uncompleted topics ordered by last position.
+- Practice mode: wrong answers (from Practice or a failed topic test) due in 10 minutes with `intervalIndex = -1`; each correct answer advances the index through 1, 3, 7, 14 and 30 days (capped at 30). Due cards come first (oldest due), then unseen questions from started topics, then curriculum order.
+- Read aloud: clean lesson Markdown/text into readable sections, split into chunks of at most 220 characters on sentence/word boundaries, and use browser speechSynthesis with Pause/Resume/Stop. Lesson tabs use roving tabindex with ArrowLeft/ArrowRight/Home/End and proper aria-selected/controls/labelledby relationships.
 
 ## 6. Content rules
 
@@ -165,6 +172,9 @@ Admin (role ADMIN checked on server):
 7. **Security, tests, deployment**: CSP/headers review, unit tests (grading, roadmap, CSV, rate limit, validation), Playwright E2E (sign up, entry quiz, study, test, roadmap, admin access control, reset password via local SMTP), Docker Compose with Caddy HTTPS, CI workflow, README (setup, env, backup/restore, deploy).
 8. **Learner ease and on-ramp**: guided tracks pages and navigation, dashboard track entry point, On this page lesson outline, prerequisite Quick refresher cards with pass status, lesson position label, Previous/Next lesson navigation, `ai-literacy` and `computer-basics` lessons, `New to AI? Start here` goal, updated counts and tests.
 9. **Personal study tools**: private lesson bookmarks and notes with PostgreSQL migration, bookmark/note APIs, lesson-page bookmark toggle and note editor with save status, dashboard Saved lessons list with note markers, validation/helper tests and E2E persistence checks.
+10. **Lesson resume and progress memory**: TopicProgress resume fields and migration, validated `/api/topics/[slug]/resume`, debounced read-section and visual-step saving with pagehide flush, resume banner, `?resume=1` restore, dashboard Continue lesson card, resume helper tests and E2E resume flow.
+11. **Practice mode and spaced review**: PracticeReview schema and migration, pure scheduling/prioritization helpers, `/api/practice/next` and `/api/practice/answer`, wrong topic-test answers seeded into practice, `/practice` page with PracticeRunner, sidebar/mobile nav entry, dashboard due-review CTA, unit tests and E2E scheduling/due-card/topic-test-seeding flow.
+12. **Read-aloud and accessibility**: pure read-aloud text builder and chunk splitter, ReadAloudButton using speechSynthesis with Pause/Resume/Stop and live status, roving keyboard tabs with ARIA tab/panel checks, unit tests, E2E with a speechSynthesis stub, and documentation updates.
 
 ## 8. Verification strategy
 

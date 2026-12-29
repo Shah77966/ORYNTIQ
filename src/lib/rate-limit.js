@@ -38,11 +38,13 @@ export const limiters = {
   forgotPassword: createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 }),
   resetPassword: createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }),
   study: createRateLimiter({ windowMs: 60 * 1000, max: 40 }),
+  practice: createRateLimiter({ windowMs: 60 * 1000, max: 120 }),
   entryStart: createRateLimiter({ windowMs: 60 * 1000, max: 10 }),
   testStart: createRateLimiter({ windowMs: 60 * 1000, max: 20 }),
   submit: createRateLimiter({ windowMs: 60 * 1000, max: 30 }),
   roadmapWrite: createRateLimiter({ windowMs: 60 * 1000, max: 20 }),
   studyTools: createRateLimiter({ windowMs: 60 * 1000, max: 60 }),
+  lessonResume: createRateLimiter({ windowMs: 60 * 1000, max: 120 }),
   adminWrite: createRateLimiter({ windowMs: 60 * 1000, max: 60 }),
 };
 

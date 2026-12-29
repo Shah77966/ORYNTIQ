@@ -1,3 +1,53 @@
+/* ---------- Resume banner ---------- */
+
+.resumeBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+
+.resumeBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.resumeEyebrow {
+  margin: 0;
+  color: var(--primary-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.resumeTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.resumeMeta {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.84rem;
+}
+
+.resumeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* ---------- Lesson view toggles ---------- */
 
 .modeBar {
@@ -37,6 +87,21 @@
   background: var(--surface);
   color: var(--primary-text);
   box-shadow: var(--shadow-sm);
+}
+
+.readAloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.readAloudStatus {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.86rem;
+  font-weight: 600;
 }
 
 /* ---------- Lesson prose ---------- */

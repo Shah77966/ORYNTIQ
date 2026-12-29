@@ -4,6 +4,7 @@ import {
   IconBookmark,
   IconChart,
   IconLayers,
+  IconRefresh,
   IconShield,
   IconTarget,
 } from '@/components/icons.jsx';
@@ -11,6 +12,7 @@ import styles from './Dashboard.module.css';
 import { getAreaName } from '@/lib/areas.js';
 import { topicOrder } from '@/lib/curriculum.js';
 import { prisma } from '@/lib/db.js';
+import { describeLessonResume } from '@/lib/lesson-page.js';
 import {
   WEAK_TEST_PERCENT,
   computeStreak,
@@ -30,8 +32,14 @@ const NEXT_STEP_REASONS = {
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [publishedTopics, latestEntry, testsTaken, activityByDay, savedBookmarks] =
-    await Promise.all([
+  const [
+    publishedTopics,
+    latestEntry,
+    testsTaken,
+    activityByDay,
+    savedBookmarks,
+    duePracticeCount,
+  ] = await Promise.all([
     prisma.topic.findMany({
       where: { status: 'PUBLISHED' },
       orderBy: { sortOrder: 'asc' },
@@ -44,7 +52,15 @@ export default async function DashboardPage() {
         _count: { select: { questions: true } },
         progress: {
           where: { userId: user.id },
-          select: { bestScore: true, attempts: true, completedAt: true },
+          select: {
+            bestScore: true,
+            attempts: true,
+            completedAt: true,
+            lastMode: true,
+            lastSection: true,
+            lastVisualStep: true,
+            lastPositionAt: true,
+          },
         },
       },
     }),
@@ -76,6 +92,13 @@ export default async function DashboardPage() {
         },
       },
     }),
+    prisma.practiceReview.count({
+      where: {
+        userId: user.id,
+        dueAt: { lte: new Date() },
+        question: { topic: { status: 'PUBLISHED' } },
+      },
+    }),
   ]);
 
   const topics = [...publishedTopics].sort((a, b) => topicOrder(a.slug) - topicOrder(b.slug));
@@ -104,6 +127,18 @@ export default async function DashboardPage() {
   });
   const recommended = nextStep ? topicBySlug.get(nextStep.slug) ?? null : null;
   const savedLessons = savedBookmarks.map((bookmark) => bookmark.topic);
+
+  const continueLesson =
+    topics
+      .map((topic) => {
+        const progress = topic.progress[0] ?? null;
+        if (!progress || progress.completedAt) return null;
+        const resume = describeLessonResume(progress);
+        if (!resume) return null;
+        return { topic, resume, lastPositionAt: progress.lastPositionAt };
+      })
+      .filter(Boolean)
+      .sort((a, b) => new Date(b.lastPositionAt) - new Date(a.lastPositionAt))[0] ?? null;
 
   const firstName = (user.name || '').trim().split(/\s+/)[0];
 
@@ -182,6 +217,36 @@ export default async function DashboardPage() {
             </div>
           </div>
 
+          {continueLesson ? (
+            <section
+              className={`card card-pad ${styles.ctaCard}`}
+              aria-labelledby="continue-lesson-title"
+            >
+              <span className={styles.ctaIcon} aria-hidden="true">
+                <IconBook size={26} />
+              </span>
+              <div className={styles.ctaBody}>
+                <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>
+                  Pick up where you left off
+                </p>
+                <h2 id="continue-lesson-title" className={styles.ctaTitle}>
+                  {continueLesson.topic.title}
+                </h2>
+                <p className="muted" style={{ margin: 0 }}>
+                  You left off at <strong>{continueLesson.resume.label}</strong>.
+                </p>
+              </div>
+              <div className={styles.ctaActions}>
+                <Link
+                  href={`/topics/${continueLesson.topic.slug}?resume=1`}
+                  className="btn btn-primary"
+                >
+                  Continue lesson
+                </Link>
+              </div>
+            </section>
+          ) : null}
+
           <section className={`card card-pad ${styles.ctaCard}`} aria-labelledby="next-step-title">
             <span className={styles.ctaIcon} aria-hidden="true">
               <IconTarget size={26} />
@@ -245,6 +310,32 @@ export default async function DashboardPage() {
             <div className={styles.ctaActions}>
               <Link href="/tracks" className="btn btn-secondary">
                 Browse tracks
+              </Link>
+            </div>
+          </section>
+
+          <section className={`card card-pad ${styles.ctaCard}`} aria-labelledby="practice-cta-title">
+            <span className={styles.ctaIcon} aria-hidden="true">
+              <IconRefresh size={26} />
+            </span>
+            <div className={styles.ctaBody}>
+              <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>
+                Spaced review
+              </p>
+              <h2 id="practice-cta-title" className={styles.ctaTitle}>
+                Practice and keep it fresh
+              </h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Answer mixed questions from across AI. Wrong answers come back in 10 minutes;
+                correct answers return after 1, 3, 7, 14, then 30 days.
+              </p>
+            </div>
+            <div className={styles.ctaActions}>
+              {duePracticeCount > 0 ? (
+                <span className="badge badge-warning">{duePracticeCount} due</span>
+              ) : null}
+              <Link href="/practice" className="btn btn-secondary">
+                Start practice
               </Link>
             </div>
           </section>

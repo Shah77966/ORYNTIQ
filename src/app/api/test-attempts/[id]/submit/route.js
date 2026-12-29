@@ -8,6 +8,7 @@ import {
 } from '@/lib/api';
 import { prisma } from '@/lib/db';
 import { PASS_PERCENT, gradeTopicTest } from '@/lib/grading';
+import { scheduleReview } from '@/lib/practice';
 import { limiters } from '@/lib/rate-limit';
 import { requireApiUser } from '@/lib/session';
 import { submitAnswersSchema } from '@/lib/validation';
@@ -111,6 +112,31 @@ export async function POST(request, { params }) {
           attempts: { increment: 1 },
         },
       });
+
+      const wrongSchedule = scheduleReview(null, false, now);
+      for (const result of graded.results) {
+        if (result.correct) continue;
+        await tx.practiceReview.upsert({
+          where: {
+            userId_questionId: { userId: user.id, questionId: result.questionId },
+          },
+          create: {
+            userId: user.id,
+            questionId: result.questionId,
+            dueAt: wrongSchedule.dueAt,
+            intervalIndex: wrongSchedule.intervalIndex,
+            wrongCount: 1,
+            lastReviewedAt: now,
+          },
+          update: {
+            dueAt: wrongSchedule.dueAt,
+            intervalIndex: wrongSchedule.intervalIndex,
+            wrongCount: { increment: 1 },
+            lastReviewedAt: now,
+          },
+        });
+      }
+
       await tx.user.update({ where: { id: user.id }, data: { lastActiveAt: now } });
       return {
         bestScore: saved.bestScore ?? bestScore,

@@ -10,8 +10,11 @@ import {
   disableLearnerSchema,
   bookmarkSchema,
   noteSchema,
+  lessonResumeSchema,
+  practiceAnswerSchema,
   fieldErrors,
 } from '../../src/lib/validation.js';
+import { MAX_VISUAL_STEPS } from '../../src/lib/lesson-page.js';
 
 describe('emailSchema', () => {
   it('trims and lowercases a valid email', () => {
@@ -142,5 +145,66 @@ describe('bookmarkSchema and noteSchema', () => {
     expect(noteSchema.safeParse({ body: 42 }).success).toBe(false);
     expect(noteSchema.safeParse({ body: 'x'.repeat(5001) }).success).toBe(false);
     expect(noteSchema.safeParse({ body: 'x'.repeat(5000) }).success).toBe(true);
+  });
+});
+
+describe('lessonResumeSchema', () => {
+  it('accepts a valid read section', () => {
+    expect(lessonResumeSchema.parse({ mode: 'read', section: 'common-mistakes' })).toEqual({
+      mode: 'read',
+      section: 'common-mistakes',
+    });
+    expect(lessonResumeSchema.safeParse({ mode: 'read', section: 'unknown' }).success).toBe(false);
+  });
+
+  it('clamps visual steps and defaults missing steps to zero', () => {
+    expect(lessonResumeSchema.parse({ mode: 'visual', visualStep: 2 })).toEqual({
+      mode: 'visual',
+      visualStep: 2,
+    });
+    expect(lessonResumeSchema.parse({ mode: 'visual' })).toEqual({
+      mode: 'visual',
+      visualStep: 0,
+    });
+    expect(lessonResumeSchema.parse({ mode: 'visual', visualStep: -5 })).toEqual({
+      mode: 'visual',
+      visualStep: 0,
+    });
+    expect(lessonResumeSchema.parse({ mode: 'visual', visualStep: 999 })).toEqual({
+      mode: 'visual',
+      visualStep: MAX_VISUAL_STEPS,
+    });
+  });
+
+  it('rejects unknown modes and non-numeric steps', () => {
+    expect(lessonResumeSchema.safeParse({ mode: 'audio', visualStep: 1 }).success).toBe(false);
+    expect(lessonResumeSchema.safeParse({ mode: 'visual', visualStep: 'two' }).success).toBe(
+      false,
+    );
+    expect(lessonResumeSchema.safeParse({ mode: 'read', section: 'diagram', visualStep: 1 }).success).toBe(
+      true,
+    );
+  });
+});
+
+describe('practiceAnswerSchema', () => {
+  it('accepts a question id and a whole-number choice', () => {
+    expect(practiceAnswerSchema.parse({ questionId: 'q1', choice: 2 })).toEqual({
+      questionId: 'q1',
+      choice: 2,
+    });
+    expect(practiceAnswerSchema.safeParse({ questionId: 'q1', choice: 0 }).success).toBe(true);
+  });
+
+  it('rejects missing choices, null answers and out-of-range choices', () => {
+    expect(practiceAnswerSchema.safeParse({ questionId: 'q1', choice: null }).success).toBe(
+      false,
+    );
+    expect(practiceAnswerSchema.safeParse({ questionId: 'q1', choice: -1 }).success).toBe(false);
+    expect(practiceAnswerSchema.safeParse({ questionId: 'q1', choice: 10 }).success).toBe(false);
+    expect(practiceAnswerSchema.safeParse({ questionId: 'q1', choice: 1.5 }).success).toBe(
+      false,
+    );
+    expect(practiceAnswerSchema.safeParse({ questionId: '', choice: 1 }).success).toBe(false);
   });
 });

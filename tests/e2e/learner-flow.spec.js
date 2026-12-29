@@ -78,6 +78,68 @@ test.describe('learner journey', () => {
     await expect(page.getByText('Step 1 of 3')).toBeVisible();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByText('Step 2 of 3')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const result = await query(
+          `SELECT tp."lastMode", tp."lastSection", tp."lastVisualStep"
+           FROM "TopicProgress" tp
+           JOIN "Topic" t ON t.id = tp."topicId"
+           WHERE tp."userId" = $1 AND t.slug = $2`,
+          [userId, 'transformers'],
+        );
+        const row = result.rows[0];
+        return row
+          ? `${row.lastMode}:${row.lastSection}:${row.lastVisualStep}`
+          : null;
+      }, { timeout: 10000 })
+      .toBe('visual:visual-mode:1');
+
+    await page.goto('/dashboard');
+    const continueCard = page.locator('section[aria-labelledby="continue-lesson-title"]');
+    await expect(
+      continueCard.getByRole('heading', { name: transformersTitle, level: 2 }),
+    ).toBeVisible();
+    await expect(continueCard.getByText('Visual mode, step 2', { exact: true })).toBeVisible();
+    await continueCard.getByRole('link', { name: 'Continue lesson' }).click();
+    await page.waitForURL(/\/topics\/transformers\?resume=1$/);
+    await expect(page.getByText('Step 2 of 3')).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Read lesson' }).click();
+    await expect(page.getByRole('tab', { name: 'Read lesson' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page
+      .locator('nav[aria-label="On this page"]')
+      .getByRole('link', { name: 'Common mistakes' })
+      .click();
+    await expect
+      .poll(async () => {
+        const result = await query(
+          `SELECT tp."lastMode", tp."lastSection"
+           FROM "TopicProgress" tp
+           JOIN "Topic" t ON t.id = tp."topicId"
+           WHERE tp."userId" = $1 AND t.slug = $2`,
+          [userId, 'transformers'],
+        );
+        const row = result.rows[0];
+        return row ? `${row.lastMode}:${row.lastSection}` : null;
+      }, { timeout: 10000 })
+      .toBe('read:common-mistakes');
+
+    await page.goto('/topics/transformers');
+    const resumeBanner = page.locator('section[aria-label="Resume lesson"]');
+    await expect(resumeBanner).toBeVisible();
+    await expect(resumeBanner.getByText('You left off at Common mistakes')).toBeVisible();
+    await resumeBanner.getByRole('button', { name: 'Continue lesson' }).click();
+    await expect
+      .poll(() =>
+        page.locator('#common-mistakes').evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.top >= 0 && rect.top < window.innerHeight;
+        }),
+      )
+      .toBe(true);
     await page.waitForTimeout(1200);
 
     await page.goto('/topics');

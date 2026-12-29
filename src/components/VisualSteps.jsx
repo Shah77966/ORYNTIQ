@@ -5,13 +5,20 @@ import MermaidDiagram from './MermaidDiagram.jsx';
 import { IconArrowLeft, IconArrowRight } from './icons.jsx';
 import styles from './Lesson.module.css';
 
-export default function VisualSteps({ steps }) {
-  const [index, setIndex] = useState(0);
+export default function VisualSteps({ steps, index: controlledIndex, onIndexChange }) {
+  const [localIndex, setLocalIndex] = useState(0);
   const total = steps.length;
-  const safeIndex = Math.min(index, total - 1);
+  const rawIndex = controlledIndex ?? localIndex;
+  const safeIndex = Math.min(Math.max(0, rawIndex), Math.max(0, total - 1));
   const step = steps[safeIndex];
 
   if (!step) return null;
+
+  function goToStep(nextIndex) {
+    const clampedIndex = Math.min(Math.max(0, nextIndex), total - 1);
+    if (controlledIndex === undefined) setLocalIndex(clampedIndex);
+    onIndexChange?.(clampedIndex);
+  }
 
   return (
     <div className={styles.visualWrap}>
@@ -23,7 +30,7 @@ export default function VisualSteps({ steps }) {
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => setIndex((value) => Math.max(0, value - 1))}
+            onClick={() => goToStep(safeIndex - 1)}
             disabled={safeIndex === 0}
           >
             <IconArrowLeft size={16} />
@@ -32,7 +39,7 @@ export default function VisualSteps({ steps }) {
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => setIndex((value) => Math.min(total - 1, value + 1))}
+            onClick={() => goToStep(safeIndex + 1)}
             disabled={safeIndex >= total - 1}
           >
             Next
@@ -55,7 +62,7 @@ export default function VisualSteps({ steps }) {
             className={`${styles.dot} ${dotIndex === safeIndex ? styles.dotActive : ''}`}
             aria-label={`Go to step ${dotIndex + 1}: ${item.title}`}
             aria-current={dotIndex === safeIndex ? 'step' : undefined}
-            onClick={() => setIndex(dotIndex)}
+            onClick={() => goToStep(dotIndex)}
           />
         ))}
       </div>

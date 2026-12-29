@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  MAX_VISUAL_STEPS,
+  READ_SECTION_IDS,
+  clampVisualStep,
+} from './lesson-page.js';
 import { NOTE_MAX_LENGTH, normalizeNoteBody } from './study-tools.js';
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -76,6 +81,18 @@ export const answerSchema = z.object({
     .nullable(),
 });
 
+export const practiceAnswerSchema = z.object({
+  questionId: z
+    .string({ error: 'Question is required.' })
+    .min(1, { error: 'Question is required.' })
+    .max(120, { error: 'Question is not valid.' }),
+  choice: z
+    .number({ error: 'Choose an answer.' })
+    .int({ error: 'Choose an answer.' })
+    .min(0, { error: 'Choice is out of range.' })
+    .max(9, { error: 'Choice is out of range.' }),
+});
+
 export const submitAnswersSchema = z.object({
   answers: z
     .array(answerSchema, { error: 'Answers are required.' })
@@ -111,6 +128,34 @@ export const noteSchema = z.object({
       .max(NOTE_MAX_LENGTH, { error: `Use ${NOTE_MAX_LENGTH} characters or fewer.` }),
   ),
 });
+
+const visualStepSchema = z.preprocess(
+  (value) => {
+    if (value === undefined) return 0;
+    if (typeof value === 'number' && Number.isFinite(value)) return clampVisualStep(value);
+    return value;
+  },
+  z
+    .number({ error: 'Visual step must be a number.' })
+    .int({ error: 'Visual step must be a whole number.' })
+    .min(0, { error: 'Visual step is out of range.' })
+    .max(MAX_VISUAL_STEPS, { error: 'Visual step is out of range.' }),
+);
+
+export const lessonResumeSchema = z.discriminatedUnion(
+  'mode',
+  [
+    z.object({
+      mode: z.literal('read', { error: 'Choose a lesson view.' }),
+      section: z.enum(READ_SECTION_IDS, { error: 'Choose a valid lesson section.' }),
+    }),
+    z.object({
+      mode: z.literal('visual', { error: 'Choose a lesson view.' }),
+      visualStep: visualStepSchema,
+    }),
+  ],
+  { error: 'Choose a lesson view.' },
+);
 
 export function fieldErrors(error) {
   const fields = {};

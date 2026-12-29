@@ -6,7 +6,6 @@ import LessonTabs from '@/components/LessonTabs.jsx';
 import Markdown from '@/components/Markdown.jsx';
 import MermaidDiagram from '@/components/MermaidDiagram.jsx';
 import StudyHeartbeat from '@/components/StudyHeartbeat.jsx';
-import VisualSteps from '@/components/VisualSteps.jsx';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -15,7 +14,6 @@ import {
   IconClock,
   IconCode,
   IconExternal,
-  IconEye,
   IconInfo,
   IconLayers,
   IconMap,
@@ -27,7 +25,13 @@ import { getAreaName } from '@/lib/areas.js';
 import { lessonContentSchema } from '@/lib/content-schema.js';
 import { topicOrder } from '@/lib/curriculum.js';
 import { prisma } from '@/lib/db.js';
-import { buildPrerequisiteCards, getLessonPosition } from '@/lib/lesson-page.js';
+import {
+  READ_SECTIONS,
+  buildPrerequisiteCards,
+  describeLessonResume,
+  getLessonPosition,
+} from '@/lib/lesson-page.js';
+import { buildLessonSpeechText } from '@/lib/read-aloud.js';
 import { getCurrentUser, requireUser } from '@/lib/session.js';
 
 const LEVEL_LABELS = {
@@ -35,18 +39,6 @@ const LEVEL_LABELS = {
   intermediate: 'Intermediate',
   advanced: 'Advanced',
 };
-
-const READ_SECTIONS = [
-  { id: 'why-it-matters', label: 'Why it matters' },
-  { id: 'simple-explanation', label: 'Simple explanation' },
-  { id: 'go-deeper', label: 'Go deeper' },
-  { id: 'diagram', label: 'Diagram' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'try-it', label: 'Try it yourself' },
-  { id: 'common-mistakes', label: 'Common mistakes' },
-  { id: 'glossary', label: 'Glossary' },
-  { id: 'resources', label: 'Resources' },
-];
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -81,9 +73,11 @@ function CodeBlock({ code }) {
   );
 }
 
-export default async function TopicPage({ params }) {
+export default async function TopicPage({ params, searchParams }) {
   const user = await requireUser();
   const { slug } = await params;
+  const { resume: resumeParam } = await searchParams;
+  const autoResume = resumeParam === '1';
 
   const [topic, publishedTopics, completedProgress] = await Promise.all([
     prisma.topic.findUnique({
@@ -111,6 +105,16 @@ export default async function TopicPage({ params }) {
         notes: {
           where: { userId: user.id },
           select: { body: true, updatedAt: true },
+        },
+        progress: {
+          where: { userId: user.id },
+          take: 1,
+          select: {
+            lastMode: true,
+            lastSection: true,
+            lastVisualStep: true,
+            lastPositionAt: true,
+          },
         },
       },
     }),
@@ -148,6 +152,13 @@ export default async function TopicPage({ params }) {
   }
 
   const content = parsed.data;
+  const speechText = buildLessonSpeechText(content, {
+    title: topic.title,
+    summary: topic.summary,
+  });
+  const initialResume = describeLessonResume(topic.progress[0] ?? null, {
+    visualTotal: content.visualSteps.length,
+  });
   const bookmarked = topic.bookmarks.length > 0;
   const note = topic.notes[0] ?? null;
   const prerequisites = topic.prerequisites
@@ -305,19 +316,6 @@ export default async function TopicPage({ params }) {
     </div>
   );
 
-  const visualView = (
-    <section className={styles.section} aria-labelledby="visual-mode">
-      <SectionHeading id="visual-mode" icon={IconEye}>
-        Visual mode
-      </SectionHeading>
-      <p className={styles.sectionLead}>
-        Same idea, fewer words. Move through the diagrams one step at a time with Previous and
-        Next.
-      </p>
-      <VisualSteps steps={content.visualSteps} />
-    </section>
-  );
-
   return (
     <article className="stack">
       <header>
@@ -423,7 +421,14 @@ export default async function TopicPage({ params }) {
         </section>
       ) : null}
 
-      <LessonTabs readView={readView} visualView={visualView} />
+      <LessonTabs
+        slug={topic.slug}
+        readView={readView}
+        speechText={speechText}
+        visualSteps={content.visualSteps}
+        initialResume={initialResume}
+        autoResume={autoResume}
+      />
 
       <LessonNotes
         key={`notes-${topic.slug}`}
